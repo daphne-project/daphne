@@ -41,7 +41,6 @@ struct IOExtensionSpec {
     std::string libPath;
     std::string readerSymbol; // "" if none
     std::string writerSymbol; // "" if none
-    IOOptions opts;
 };
 
 // Generic reader signature.
@@ -73,7 +72,7 @@ class FileIOCatalog {
                                      engine + "`, data type `" + std::to_string(static_cast<int>(dt)) +
                                      "` and priority " + std::to_string(priority));
 
-        extSpecs[k] = IOExtensionSpec{libPath, readerSymbol, writerSymbol, opts};
+        extSpecs[k] = IOExtensionSpec{libPath, readerSymbol, writerSymbol};
         optionsMap[k] = opts; // defaults visible pre-load
     }
 
