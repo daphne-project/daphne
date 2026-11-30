@@ -1,0 +1,3 @@
+m1 = reshape(["apple", "banana", "cherry", "fig", "kiwi", "lemon"], 3, 2);
+
+print(m1);
