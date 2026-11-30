@@ -3,6 +3,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <stdexcept>
+
+// TODO: move to separate file if more hash function are added
+enum class HashFnVariants {
+    INVALID = -1,
+    MULSHIFT,
+};
 
 inline constexpr uint64_t kFib64 = 0x9E3779B97F4A7C15ull;
 
@@ -19,6 +26,10 @@ template <typename T> struct MulShift {
 
   public:
     MulShift(size_t cap) {
+        auto tmpc = fit(cap);
+        if (tmpc != cap) {
+            throw std::runtime_error("cap must equal to fit()");
+        }
         size_t c = 1;
         l = 0;
         while (c < cap) {

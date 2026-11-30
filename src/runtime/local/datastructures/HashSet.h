@@ -10,13 +10,15 @@
 #include <vector>
 
 template <typename H, typename KeyType>
-concept IHashFn = requires(H &h, const KeyType &k) {
-    { h.fit() } -> std::convertible_to<size_t>;
+concept IHashFn = requires(H &h, const KeyType &k, const size_t cap) {
+    requires std::constructible_from<H, size_t>;
+    { H::fit(cap) } -> std::convertible_to<size_t>;
     { h(k) } -> std::convertible_to<size_t>;
 };
 
 template <typename KeyType, typename HashFn>
     requires IHashFn<HashFn, KeyType>
+// TODO: no need to be structure here
 class HashSet : public Structure {
     template <class DataType, typename... ArgTypes> friend DataType *DataObjectFactory::create(ArgTypes...);
     template <class DataType_> friend void DataObjectFactory::destroy(const DataType_ *obj);
@@ -32,11 +34,9 @@ class HashSet : public Structure {
     HashFn hasher;
 
     // TODO(#511): decide what numRows / numCols mean for a hash set.
-    HashSet(size_t capacity, HashFn &&hashFn) : Structure(0, 0) {
-        hasher = std::move(hashFn);
-        cap = hashFn.fit(capacity);
-        keys.resize(cap + 1, false); // we need more than cap 1 slot for empty check
-        flags.resize(cap + 1, false);
+    HashSet(size_t wantedKeys) : Structure(0, 0), cap(HashFn::fit(wantedKeys)), hasher(cap) {
+        keys.resize(cap);
+        flags.resize(cap, false);
     };
 
     size_t next(size_t i) const { return i + 1 == cap ? 0 : i + 1; };

@@ -29,22 +29,28 @@
 // Struct for partial template specialization
 // ****************************************************************************
 
-template <typename DTResLHSPos, typename HS, typename VTData> struct ColProbeSemi {
-    static void apply(const DTResLHSPos *&resLhsPos, const VTData *hashSet, DCTX(ctx)) = delete;
+template <typename DTResLhsPos, typename DTHashSet, typename DTLhsData> struct ColProbeSemi {
+    static void apply(DTResLhsPos *&resLhsPos, const DTHashSet *rhsHashSet, const DTLhsData *lhsData,
+                      DCTX(ctx)) = delete;
 };
 
 // ****************************************************************************
 // Convenience function
 // ****************************************************************************
 
-template <typename DTResLHSPos, typename HS, typename VTData> void colBuildSemi(const VTData *hashSet, DCTX(ctx)) {
-    ColProbeSemi<DTResLHSPos, HS, VTData>::apply(hashSet, ctx);
+template <typename DTResLhsPos, typename DTHashSet, typename DTLhsData>
+void colProbeSemi(DTResLhsPos *&resLhsPos, const DTHashSet *rhsHashSet, const DTLhsData *lhsData, DCTX(ctx)) {
+    ColProbeSemi<DTResLhsPos, DTHashSet, DTLhsData>::apply(resLhsPos, rhsHashSet, lhsData, ctx);
 }
 
-template <typename VTPos, typename HashFn, typename VTData>
-struct ColProbeSemi<VTPos, HashSet<VTData, HashFn>, VTData> {
-    static void apply(Column<VTPos> *&resLhsPos, HashSet<VTData, HashFn> *rhsHashSet, const Column<VTData> *lhsData,
-                      DCTX(_)) {
+// ----------------------------------------------------------------------------
+// Column <- HashSet, Column
+// ----------------------------------------------------------------------------
+
+template <typename VTPos, typename VTData, typename HashFn>
+struct ColProbeSemi<Column<VTPos>, HashSet<VTData, HashFn>, Column<VTData>> {
+    static void apply(Column<VTPos> *&resLhsPos, const HashSet<VTData, HashFn> *rhsHashSet,
+                      const Column<VTData> *lhsData, DCTX(_)) {
         const size_t numRes = lhsData->getNumRows();
         if (resLhsPos == nullptr)
             resLhsPos = DataObjectFactory::create<Column<VTPos>>(numRes, false);

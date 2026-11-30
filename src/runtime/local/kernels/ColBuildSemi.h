@@ -29,16 +29,16 @@
 // Struct for partial template specialization
 // ****************************************************************************
 
-template <typename HS, typename VTData> struct ColBuildSemi {
-    static void apply(const VTData *hashSet, DCTX(ctx)) = delete;
+template <typename DTRes, typename DTArg> struct ColBuildSemi {
+    static void apply(DTRes *&res, const DTArg *rhsData, DCTX(ctx)) = delete;
 };
 
 // ****************************************************************************
 // Convenience function
 // ****************************************************************************
 
-template <typename HS, typename VTData> void colBuildSemi(const VTData *hashSet, DCTX(ctx)) {
-    ColBuildSemi<HS, VTData>::apply(hashSet, ctx);
+template <typename DTRes, typename DTArg> void colBuildSemi(DTRes *&res, const DTArg *rhsData, DCTX(ctx)) {
+    ColBuildSemi<DTRes, DTArg>::apply(res, rhsData, ctx);
 }
 
 // ****************************************************************************
@@ -46,10 +46,11 @@ template <typename HS, typename VTData> void colBuildSemi(const VTData *hashSet,
 // ****************************************************************************
 
 // ----------------------------------------------------------------------------
-// Column <- Column, Column
+// HashSet <- Column
 // ----------------------------------------------------------------------------
 
-template <typename HashFn, typename VTData> struct ColBuildSemi<HashSet<VTData, HashFn>, VTData> {
+// TODO: kernel ext -  https://daphne-project.github.io/daphne/Extensions/
+template <typename VTData, typename HashFn> struct ColBuildSemi<HashSet<VTData, HashFn>, Column<VTData>> {
     static void apply(HashSet<VTData, HashFn> *&resHashSet, const Column<VTData> *rhsData, DCTX(_)) {
         const size_t numRhsData = rhsData->getNumRows();
 

@@ -199,6 +199,11 @@ int startDAPHNE(int argc, const char **argv, DaphneLibResult *daphneLibRes, int 
                clEnumVal(RANDOMPRI, "Steal from random worker, prioritize same NUMA domain")),
         init(SEQ));
 
+    static opt<HashFnVariants> hashFnVariant(
+        "hash_fn", cat(daphneOptions), desc("Choose hash function for hash join kernels"),
+        values(clEnumValN(HashFnVariants::MULSHIFT, "mulshift", "MulShift by default")),
+        init(HashFnVariants::MULSHIFT));
+
     static opt<int> numberOfThreads("num-threads", cat(schedulingOptions),
                                     desc("Define the number of the CPU threads used by the vectorized "
                                          "execution engine "
@@ -444,6 +449,7 @@ int startDAPHNE(int argc, const char **argv, DaphneLibResult *daphneLibRes, int 
     user_config.taskPartitioningScheme = taskPartitioningScheme;
     user_config.queueSetupScheme = queueSetupScheme;
     user_config.victimSelection = victimSelection;
+    user_config.hashFnVariant = hashFnVariant;
 
     // only overwrite with non-defaults
     if (numberOfThreads != 0) {
