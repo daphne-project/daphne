@@ -642,7 +642,7 @@ int startDAPHNE(int argc, const char **argv, DaphneLibResult *daphneLibRes, int 
 
     try {
         FileIOCatalogParser fcp;
-        fcp.parseFileIOCatalog("scripts/examples/extensions/builtInIO/BuiltIns.json", fc, 0);
+        fcp.parseFileIOCatalog(user_config.libdir + "/IOExtensions.json", fc, 0);
 
         for (auto fileioExt : fileioExtList) {
             if (!fileioExt.empty()) {

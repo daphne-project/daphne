@@ -1,0 +1,83 @@
+[
+    {
+        "extension": ".csv",
+        "type": "DenseMatrix",
+        "readerFuncName": "readCsv__DenseMatrix",
+        "writerFuncName": "writeCsv__DenseMatrix",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    },
+    {
+        "extension": ".csv",
+        "type": "CSRMatrix",
+        "readerFuncName": "readCsv__CSRMatrix",
+        "writerFuncName": "",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    },
+    {
+        "extension": ".csv",
+        "type": "Frame",
+        "readerFuncName": "readCsv__Frame",
+        "writerFuncName": "writeCsv__Frame",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    },
+    {
+        "extension": ".parquet",
+        "type": "DenseMatrix",
+        "readerFuncName": "readParquet__DenseMatrix",
+        "writerFuncName": "",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    },
+    {
+        "extension": ".parquet",
+        "type": "CSRMatrix",
+        "readerFuncName": "readParquet__CSRMatrix",
+        "writerFuncName": "",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    },
+    {
+        "extension": ".mtx",
+        "type": "DenseMatrix",
+        "readerFuncName": "readMatrixMarket__DenseMatrix",
+        "writerFuncName": "",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    },
+    {
+        "extension": ".mtx",
+        "type": "CSRMatrix",
+        "readerFuncName": "readMatrixMarket__CSRMatrix",
+        "writerFuncName": "",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    },
+    {
+        "extension": ".dbdf",
+        "type": "DenseMatrix",
+        "readerFuncName": "readDBDF__DenseMatrix",
+        "writerFuncName": "writeDBDF__DenseMatrix",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    },
+    {
+        "extension": ".dbdf",
+        "type": "CSRMatrix",
+        "readerFuncName": "readDBDF__CSRMatrix",
+        "writerFuncName": "",
+        "engine": "builtin",
+        "libPath": "libIOExtensions.so",
+        "options": {}
+    }
+]
