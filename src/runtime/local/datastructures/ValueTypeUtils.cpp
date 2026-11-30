@@ -49,7 +49,8 @@ size_t ValueTypeUtils::sizeOf(ValueTypeCode type) {
     case ValueTypeCode::FIXEDSTR16:
         return sizeof(FixedStr16);
     default:
-        throw std::runtime_error("ValueTypeUtils::sizeOf: unknown value type code");
+        throw std::runtime_error("ValueTypeUtils::sizeOf: unknown value type code: " +
+                                 std::to_string(static_cast<int>(type)));
     }
 }
 
@@ -88,10 +89,10 @@ void ValueTypeUtils::printValue(std::ostream &os, ValueTypeCode type, const void
         os << reinterpret_cast<const std::string *>(array)[pos];
         break;
     default:
-        throw std::runtime_error("ValueTypeUtils::printValue: unknown value type code");
+        throw std::runtime_error("ValueTypeUtils::printValue: unknown value type code: " +
+                                 std::to_string(static_cast<int>(type)));
     }
 }
-
 template <> const ValueTypeCode ValueTypeUtils::codeFor<int8_t> = ValueTypeCode::SI8;
 template <> const ValueTypeCode ValueTypeUtils::codeFor<int32_t> = ValueTypeCode::SI32;
 template <> const ValueTypeCode ValueTypeUtils::codeFor<int64_t> = ValueTypeCode::SI64;
@@ -181,7 +182,8 @@ const std::string ValueTypeUtils::cppNameForCode(ValueTypeCode type) {
     case ValueTypeCode::STR:
         return cppNameFor<std::string>;
     default:
-        throw std::runtime_error("ValueTypeUtils::cppNameForCode: unknown value type code");
+        throw std::runtime_error("ValueTypeUtils::cppNameForCode: unknown value type code: " +
+                                 std::to_string(static_cast<int>(type)));
     }
 }
 
@@ -206,6 +208,7 @@ const std::string ValueTypeUtils::irNameForCode(ValueTypeCode type) {
     case ValueTypeCode::I1:
         return irNameFor<bool>;
     default:
-        throw std::runtime_error("ValueTypeUtils::irNameForCode: unknown value type code");
+        throw std::runtime_error("ValueTypeUtils::irNameForCode: unknown value type code: " +
+                                 std::to_string(static_cast<int>(type)));
     }
 }
