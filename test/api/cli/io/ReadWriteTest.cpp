@@ -94,10 +94,8 @@ MAKE_READ_TEST_CASE_2("frame_dynamic-path-1")
         const std::string outPath = dirPath + "out/" + dt + "_" + name + ".csv";                                       \
         const std::string refPath = dirPath + "ref/" + dt + "_" + name + "_ref.csv";                                   \
         std::filesystem::remove(outPath); /* remove old output file if it still exists */                              \
-        checkDaphneStatusCode(StatusCode::SUCCESS, scriptPathWrt.c_str(), "--args",                                    \
+        checkDaphneStatusCode(StatusCode::SUCCESS, true, scriptPathWrt.c_str(), "--args",                              \
                               ("outPath=\"" + outPath + "\"").c_str());                                                \
-        /* TODO REQUIRE() the status code to be success (don't only CHECK() it), because in case of failure, */        \
-        /*      the next check doesn't make sense and might produce a misleading output. */                            \
         compareDaphneToStr("0\n", scriptPathCmp.c_str(), "--args",                                                     \
                            ("chkPath=\"" + outPath + "\",refPath=\"" + refPath + "\",nanSafe=" + nanSafe).c_str());    \
     }

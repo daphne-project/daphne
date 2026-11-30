@@ -44,9 +44,9 @@ TEST_CASE("Print single script argument", TAG_SCRIPTARGS) {
 TEST_CASE("Missing script argument", TAG_SCRIPTARGS) {
     const std::string scriptPath = dirPath + "printSingleArg.daphne";
     // No script arguments provided.
-    checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptPath.c_str());
+    checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptPath.c_str());
     // Script arguments provided, but not the required one.
-    checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptPath.c_str(), "--args", "bar=123");
+    checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptPath.c_str(), "--args", "bar=123");
 }
 
 TEST_CASE("Superfluous script argument", TAG_SCRIPTARGS) {
@@ -56,12 +56,12 @@ TEST_CASE("Superfluous script argument", TAG_SCRIPTARGS) {
     // the user.
     // Passing superfluous script arguments, that are not actually used by the
     // script is okay.
-    checkDaphneStatusCode(StatusCode::SUCCESS, scriptPath.c_str(), "--args", "foo=123,bar=456");
+    checkDaphneStatusCode(StatusCode::SUCCESS, false, scriptPath.c_str(), "--args", "foo=123,bar=456");
 }
 
 TEST_CASE("Duplicate script argument") {
     const std::string scriptPath = dirPath + "printSingleArg.daphne";
-    checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptPath.c_str(), "--args", "foo=123,foo=456");
+    checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptPath.c_str(), "--args", "foo=123,foo=456");
 }
 
 TEST_CASE("Ways of specifying script arguments", TAG_SCRIPTARGS) {

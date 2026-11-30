@@ -276,6 +276,7 @@ int runDaphneLib(std::stringstream &out, std::stringstream &err, const char *scr
  * line interface of DAPHNE returns the given status code.
  *
  * @param exp The expected status code.
+ * @param require If `false`, catch2 `CHECK` for the expected status code; if `true`, catch2 `REQUIRE` for it.
  * @param scriptFilePath The path to the DaphneDSL script file to execute.
  * @param args The arguments to pass in addition to the script's path. Note
  * that script arguments must be passed via the `--args` option for this
@@ -283,18 +284,28 @@ int runDaphneLib(std::stringstream &out, std::stringstream &err, const char *scr
  * type `char *`. The last one does *not* need to be a null pointer.
  */
 template <typename... Args>
-void checkDaphneStatusCode(StatusCode exp, const std::string &scriptFilePath, Args... args) {
+void checkDaphneStatusCode(StatusCode exp, bool require, const std::string &scriptFilePath, Args... args) {
     std::stringstream out;
     std::stringstream err;
     int status = runDaphne(out, err, args..., scriptFilePath.c_str());
 
-    CHECK(status == exp);
+    if (status != exp) {
+        // We don't expect any specifc output from DAPHNE, but only if it doesn't exit with the expected status code, we
+        // want to see what it printed to stdout and stderr.
+        CHECK(out.str() == "");
+        CHECK(err.str() == "");
+    }
+
+    if (require)
+        REQUIRE(status == exp);
+    else
+        CHECK(status == exp);
 }
 
 template <typename... Args>
 void checkDaphneStatusCodeSimple(StatusCode exp, const std::string &dirPath, const std::string &name, unsigned idx,
                                  Args... args) {
-    checkDaphneStatusCode(exp, dirPath + name + '_' + std::to_string(idx) + ".daphne", args...);
+    checkDaphneStatusCode(exp, false, dirPath + name + '_' + std::to_string(idx) + ".daphne", args...);
 }
 
 /**

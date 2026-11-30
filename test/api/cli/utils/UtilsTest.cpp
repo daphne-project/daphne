@@ -28,7 +28,7 @@ const std::string dirPath = "test/api/cli/utils/";
 TEST_CASE("utils", TAG_UTIL) {
     for (unsigned i = 1; i <= 5; i++) {
         DYNAMIC_SECTION("utils_" << i << ".daphne") {
-            checkDaphneStatusCode(StatusCode::SUCCESS, dirPath + "utils_" + std::to_string(i) + ".daphne");
+            checkDaphneStatusCode(StatusCode::SUCCESS, false, dirPath + "utils_" + std::to_string(i) + ".daphne");
         }
     }
 }

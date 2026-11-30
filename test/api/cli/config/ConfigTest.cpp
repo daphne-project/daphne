@@ -31,7 +31,8 @@ TEST_CASE("config success", TAG_CONFIG) {
           "test/parser/config/configFiles/UserConfig1.json", "test/parser/config/configFiles/UserConfig4.json",
           "test/parser/config/configFiles/UserConfig7.json"}) {
         DYNAMIC_SECTION(configFilePath) {
-            checkDaphneStatusCode(StatusCode::SUCCESS, "test/api/cli/config/empty.daphne", "--config", configFilePath);
+            checkDaphneStatusCode(StatusCode::SUCCESS, false, "test/api/cli/config/empty.daphne", "--config",
+                                  configFilePath);
         }
     }
 }
@@ -43,7 +44,7 @@ TEST_CASE("config failure", TAG_CONFIG) {
           "test/parser/config/configFiles/UserConfig5.json", "test/parser/config/configFiles/UserConfig6.json",
           "test/parser/config/configFiles/UserConfig8.json", "test/parser/config/configFiles/UserConfig9.json"}) {
         DYNAMIC_SECTION(configFilePath) {
-            checkDaphneStatusCode(StatusCode::PARSER_ERROR, "test/api/cli/config/empty.daphne", "--config",
+            checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, "test/api/cli/config/empty.daphne", "--config",
                                   configFilePath);
         }
     }

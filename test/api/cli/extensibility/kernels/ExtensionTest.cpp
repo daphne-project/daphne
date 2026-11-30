@@ -66,7 +66,7 @@ TEST_CASE("extension_kernel", TAG_EXTENSIBILITY) {
                            std::string(dirPath + "kernel_extension_test/myKernels.json").c_str());
     }
     SECTION("hint, no priority, type mismatch") { // must use the custom kernel
-        checkDaphneStatusCode(StatusCode::PASS_ERROR,
+        checkDaphneStatusCode(StatusCode::PASS_ERROR, false,
                               std::string(dirPath + "extension_kernel_usage_hint_type_mismatch.daphne").c_str(),
                               "--kernel-ext", std::string(dirPath + "kernel_extension_test/myKernels.json").c_str());
     }
@@ -101,28 +101,28 @@ TEST_CASE("extension_kernel", TAG_EXTENSIBILITY) {
     }
     // If an invalid value is specified for the priority, DAPHNE must stop, even if the kernel extension itself exists.
     SECTION("no hint, invalid priority (empty)") {
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR,
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false,
                               std::string(dirPath + "extension_kernel_usage_nohint.daphne").c_str(), "--kernel-ext",
                               std::string(dirPath + "kernel_extension_test/myKernels.json:").c_str());
     }
     SECTION("no hint, invalid priority (float)") {
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR,
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false,
                               std::string(dirPath + "extension_kernel_usage_nohint.daphne").c_str(), "--kernel-ext",
                               std::string(dirPath + "kernel_extension_test/myKernels.json:0.1").c_str());
     }
     SECTION("no hint, invalid priority (string)") {
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR,
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false,
                               std::string(dirPath + "extension_kernel_usage_nohint.daphne").c_str(), "--kernel-ext",
                               std::string(dirPath + "kernel_extension_test/myKernels.json:abc").c_str());
     }
     SECTION("no hint, invalid priority (integer and string)") {
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR,
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false,
                               std::string(dirPath + "extension_kernel_usage_nohint.daphne").c_str(), "--kernel-ext",
                               std::string(dirPath + "kernel_extension_test/myKernels.json:123abc").c_str());
     }
     SECTION("no hint, invalid priority (too huge integer)") {
         checkDaphneStatusCode(
-            StatusCode::PARSER_ERROR, std::string(dirPath + "extension_kernel_usage_nohint.daphne").c_str(),
+            StatusCode::PARSER_ERROR, false, std::string(dirPath + "extension_kernel_usage_nohint.daphne").c_str(),
             "--kernel-ext", std::string(dirPath + "kernel_extension_test/myKernels.json:99999999999999999999").c_str());
     }
 
