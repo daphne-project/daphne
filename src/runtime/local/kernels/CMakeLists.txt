@@ -138,7 +138,7 @@ endif()
 
 
 list(APPEND LIBS DaphneMetaDataParser MLIRDaphne MLIRDaphneTransforms)
-list(APPEND LIBS Eigen3::Eigen Arrow::arrow_shared Parquet::parquet_shared)
+list(APPEND LIBS Eigen3::Eigen)
 
 if(USE_PAPI)
     find_library(PAPI_LIB NAMES papi HINTS ${PROJECT_BINARY_DIR}/installed/lib REQUIRED)

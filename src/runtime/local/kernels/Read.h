@@ -19,15 +19,11 @@
 
 #include <parser/metadata/MetaDataParser.h>
 #include <runtime/local/context/DaphneContext.h>
+#include <runtime/local/datastructures/CSRMatrix.h>
 #include <runtime/local/datastructures/DataObjectFactory.h>
 #include <runtime/local/datastructures/DenseMatrix.h>
 #include <runtime/local/datastructures/Frame.h>
-#include <runtime/local/io/File.h>
 #include <runtime/local/io/FileIOCatalog.h>
-#include <runtime/local/io/ReadCsv.h>
-#include <runtime/local/io/ReadDaphne.h>
-#include <runtime/local/io/ReadMM.h>
-#include <runtime/local/io/ReadParquet.h>
 #if USE_HDFS
 #include <runtime/local/io/HDFS/ReadHDFS.h>
 #endif
