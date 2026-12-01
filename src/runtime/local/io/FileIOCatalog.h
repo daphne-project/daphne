@@ -63,7 +63,7 @@ class FileIOCatalog {
     void registerIOExtension(const std::string &ext, PhyDataType dt, const std::string &engine, int priority,
                              const IOOptions &opts, const std::string &libPath, const std::string &readerSymbol,
                              const std::string &writerSymbol) {
-        Key4 k{ext, engine, (size_t)dt, priority};
+        Key4 k{ext, engine, dt, priority};
 
         // Reject if anything already exists for this full key
         if (extSpecs.find(k) != extSpecs.end() || readers.find(k) != readers.end() || writers.find(k) != writers.end())
@@ -78,8 +78,8 @@ class FileIOCatalog {
 
     // ---------- Lookup (engine optional; highest priority wins) ----------
     GenericReader getReader(const std::string &ext, PhyDataType dt, const std::string &engine /* may be "" */) {
-        const Key4 *bestLoaded = findBestKey(readers, ext, (size_t)dt, engine);
-        const Key4 *bestNonLoaded = findBestKey(extSpecs, ext, (size_t)dt, engine);
+        const Key4 *bestLoaded = findBestKey(readers, ext, dt, engine);
+        const Key4 *bestNonLoaded = findBestKey(extSpecs, ext, dt, engine);
         const Key4 *best = nullptr;
 
         // Error, if neither a loaded nor a non-loaded reader exists.
@@ -98,8 +98,8 @@ class FileIOCatalog {
     }
 
     GenericWriter getWriter(const std::string &ext, PhyDataType dt, const std::string &engine /* may be "" */) {
-        const Key4 *bestLoaded = findBestKey(writers, ext, (size_t)dt, engine);
-        const Key4 *bestNonLoaded = findBestKey(extSpecs, ext, (size_t)dt, engine);
+        const Key4 *bestLoaded = findBestKey(writers, ext, dt, engine);
+        const Key4 *bestNonLoaded = findBestKey(extSpecs, ext, dt, engine);
         const Key4 *best = nullptr;
 
         // Error, if neither a loaded nor a non-loaded writer exists.
@@ -120,7 +120,7 @@ class FileIOCatalog {
     // ---------- Options helpers ----------
     // Returns the IOOptions bound to the selected impl (best by engine/priority)
     const IOOptions &getOptions(const std::string &ext, PhyDataType dt, const std::string &engine /* may be "" */) {
-        const Key4 *best = findBestKey(optionsMap, ext, (size_t)dt, engine);
+        const Key4 *best = findBestKey(optionsMap, ext, dt, engine);
         if (!best)
             throw std::runtime_error("no suitable options found in the catalog");
         return optionsMap.at(*best);
@@ -241,10 +241,10 @@ class FileIOCatalog {
     }
 
   private:
-    using Key4 = std::tuple<std::string /*ext*/, std::string /*engine*/, size_t /*dt*/, int /*priority*/>;
+    using Key4 = std::tuple<std::string /*ext*/, std::string /*engine*/, PhyDataType /*dt*/, int /*priority*/>;
 
     template <class MapT>
-    static const Key4 *findBestKey(const MapT &m, const std::string &ext, size_t dt,
+    static const Key4 *findBestKey(const MapT &m, const std::string &ext, PhyDataType dt,
                                    const std::string &engine /* "" = any */) {
         const Key4 *best = nullptr;
         for (auto &kv : m) {
