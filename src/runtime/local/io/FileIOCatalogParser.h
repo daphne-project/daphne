@@ -29,20 +29,23 @@
 #include <dlfcn.h>
 
 /**
- * @brief Parses a JSON catalog of I/O plugins, discovers its reader/writer functions by name, and registers them as
- * IO extensions.
+ * @brief A parser for file IO extension information.
  */
 class FileIOCatalogParser {
   public:
     FileIOCatalogParser() = default;
 
     /**
-     * Parses the given JSON file and registers each plugin's reader & writer.
-     * @param filePath Path to the catalog JSON
+     * @brief Parses the given JSON file and registers each IO extension contained in it with the given `FileIOCatalog`.
+     *
+     * @param filePath The path to the IO extension catalog JSON file.
+     * @param catalog The `FileIOCatalog` to register the discovered IO extensions with.
+     * @param priority The priority to register the discovered IO extensions with.
      */
     void parseFileIOCatalog(const std::string &filePath, FileIOCatalog &catalog, int64_t priority) const;
 };
 
+// TODO move this into the class definition (or split header/source)
 inline void FileIOCatalogParser::parseFileIOCatalog(const std::string &filePath, FileIOCatalog &catalog,
                                                     int64_t priority) const {
     std::filesystem::path dir = std::filesystem::path(filePath).parent_path();

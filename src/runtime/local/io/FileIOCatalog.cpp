@@ -24,7 +24,6 @@
 #include <cstddef>
 #include <dlfcn.h>
 
-// Helper: Merge a Frame* of column-label → single-row-value into IOOptions
 IOOptions mergeOptions(const std::string &ext, PhyDataType dt, const std::string &engine, const Frame *opts,
                        FileIOCatalog &cat) {
     // Ask the catalog for defaults for this (ext, dt, engine).
@@ -86,8 +85,6 @@ IOOptions mergeOptions(const std::string &ext, PhyDataType dt, const std::string
     return merged;
 }
 
-// Extract "engine" (and ignore "priority") from the options Frame if present.
-// Returns "" if not provided (so catalog picks highest-priority default).
 std::string extractEngine(const Frame *opts) {
     const size_t numRows = opts->getNumRows();
     const size_t numCols = opts->getNumCols();
