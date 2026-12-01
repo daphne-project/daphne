@@ -7456,6 +7456,39 @@
     },
     {
         "kernelTemplate": {
+            "header": "ColBuildSemi.h",
+            "opName": "colBuildSemi",
+            "returnType": "void",
+            "templateParams": [
+                {
+                    "name": "DTRes",
+                    "isDataType": true
+                },
+                {
+                    "name": "DTArg",
+                    "isDataType": true
+                }
+            ],
+            "runtimeParams": [
+                {
+                    "type": "DTRes *&",
+                    "name": "res"
+                },
+                {
+                    "type": "const DTArg *",
+                    "name": "rhsData"
+                }
+            ]
+        },
+        "instantiations": [
+            [["HashSet", "double"],  ["Column", "double"]],
+            [["HashSet", "int64_t"],  ["Column", "int64_t"]],
+            [["HashSet", "uint64_t"],  ["Column", "uint64_t"]],
+            [["HashSet", "std::string"],  ["Column", "std::string"]]
+        ]
+    },
+    {
+        "kernelTemplate": {
             "header": "ColSemiJoin.h",
             "opName": "colSemiJoin",
             "returnType": "void",
