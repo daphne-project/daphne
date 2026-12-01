@@ -16,8 +16,6 @@
 
 #pragma once
 
-#include <runtime/local/datastructures/Frame.h>
-
 #include <functional>
 #include <iostream>
 #include <map>
@@ -25,11 +23,11 @@
 #include <string>
 #include <tuple>
 
-#include <cstddef>
 #include <dlfcn.h>
 
 struct FileMetaData;
 class DaphneContext;
+class Frame;
 
 enum class PhyDataType { FRAME, DENSEMATRIX, CSRMATRIX };
 
@@ -61,7 +59,7 @@ class FileIOCatalog {
     }
 
     void registerIOExtension(const std::string &ext, PhyDataType dt, const std::string &engine, int priority,
-                             const IOOptions &opts, const std::string &libPath, const std::string &readerSymbol,
+                             const IOOptions &defaultOpts, const std::string &libPath, const std::string &readerSymbol,
                              const std::string &writerSymbol) {
         Key4 k{ext, engine, dt, priority};
 
@@ -73,7 +71,7 @@ class FileIOCatalog {
                                      "` and priority " + std::to_string(priority));
 
         extSpecs[k] = IOExtensionSpec{libPath, readerSymbol, writerSymbol};
-        optionsMap[k] = opts; // defaults visible pre-load
+        optionsMap[k] = defaultOpts; // defaults visible pre-load
     }
 
     // ---------- Lookup (engine optional; highest priority wins) ----------

@@ -15,6 +15,7 @@
  */
 
 #include <runtime/local/datastructures/DataObjectFactory.h>
+#include <runtime/local/datastructures/Frame.h>
 #include <runtime/local/datastructures/Structure.h>
 #include <runtime/local/io/FileIOCatalog.h>
 #include <runtime/local/io/FileMetaData.h>
