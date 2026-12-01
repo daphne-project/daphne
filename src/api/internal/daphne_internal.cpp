@@ -26,11 +26,11 @@
 #include <api/daphnelib/DaphneLibResult.h>
 #include <api/internal/daphne_internal.h>
 #include <compiler/utils/CompilerUtils.h>
+#include <parser/catalog/FileIOCatalogParser.h>
 #include <parser/catalog/KernelCatalogParser.h>
 #include <parser/config/ConfigParser.h>
 #include <parser/daphnedsl/DaphneDSLParser.h>
 #include <runtime/local/io/FileIOCatalog.h>
-#include <runtime/local/io/FileIOCatalogParser.h>
 #include <runtime/local/vectorized/LoadPartitioningDefs.h>
 #include <util/DaphneLogger.h>
 #include <util/KernelDispatchMapping.h>

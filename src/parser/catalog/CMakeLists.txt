@@ -13,6 +13,7 @@
 # limitations under the License.
 
 add_library(DaphneCatalogParser STATIC
+        FileIOCatalogParser.cpp
         KernelCatalogParser.cpp
 )
 

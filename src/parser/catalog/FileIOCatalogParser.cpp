@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-#pragma once
-
+#include <parser/catalog/FileIOCatalogParser.h>
 #include <runtime/local/datastructures/Frame.h>
 #include <runtime/local/io/FileIOCatalog.h>
 
@@ -28,26 +27,8 @@
 
 #include <dlfcn.h>
 
-/**
- * @brief A parser for file IO extension information.
- */
-class FileIOCatalogParser {
-  public:
-    FileIOCatalogParser() = default;
-
-    /**
-     * @brief Parses the given JSON file and registers each IO extension contained in it with the given `FileIOCatalog`.
-     *
-     * @param filePath The path to the IO extension catalog JSON file.
-     * @param catalog The `FileIOCatalog` to register the discovered IO extensions with.
-     * @param priority The priority to register the discovered IO extensions with.
-     */
-    void parseFileIOCatalog(const std::string &filePath, FileIOCatalog &catalog, int64_t priority) const;
-};
-
-// TODO move this into the class definition (or split header/source)
-inline void FileIOCatalogParser::parseFileIOCatalog(const std::string &filePath, FileIOCatalog &catalog,
-                                                    int64_t priority) const {
+void FileIOCatalogParser::parseFileIOCatalog(const std::string &filePath, FileIOCatalog &catalog,
+                                             int64_t priority) const {
     std::filesystem::path dir = std::filesystem::path(filePath).parent_path();
     try {
         std::ifstream in(filePath);
