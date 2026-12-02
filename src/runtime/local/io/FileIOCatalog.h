@@ -112,9 +112,9 @@ struct IOExtensionSpec {
  * Each file IO extension is represented by:
  * - a key (of type `Key4`), consisting of:
  *   - a file format (represented by its filename extension, including a dot; e.g., `".csv"`)
+ *   - the physical data type the reader produces/the writer consumes
  *   - an engine name (basically the name of the IO extension, can be specified by users in DaphneDSL to enforce the
  *     usage of a particular IO extension)
- *   - the physical data type the reader produces/the writer consumes
  *   - a priority (whenever a reader/writer is needed but no engine is specified, the highest-priority qualifying
  *     reader/writer is used)
  * - a value (of type `IOExtensionSpec`), consisting of:
@@ -165,7 +165,7 @@ class FileIOCatalog {
         if (readerSymbol.empty() && writerSymbol.empty())
             throw std::runtime_error("an IO extension must specify a reader and/or a writer");
 
-        Key4 k{ext, engine, dt, priority};
+        KeyT k{ext, dt, engine, priority};
 
         // Reject if anything already exists for this full key
         if (extSpecs.find(k) != extSpecs.end())
@@ -186,7 +186,7 @@ class FileIOCatalog {
      * @return The reader function.
      */
     GenericReader getReader(const std::string &ext, PhyDataType dt, const std::string &engine) {
-        const Key4 *best = findBestKey(extSpecs, ext, dt, engine);
+        const KeyT *best = findBestKey(extSpecs, ext, dt, engine);
 
         // Error, if no qualifying reader exists.
         if (!best)
@@ -205,7 +205,7 @@ class FileIOCatalog {
      * @return The writer function.
      */
     GenericWriter getWriter(const std::string &ext, PhyDataType dt, const std::string &engine) {
-        const Key4 *best = findBestKey(extSpecs, ext, dt, engine);
+        const KeyT *best = findBestKey(extSpecs, ext, dt, engine);
 
         // Error, if no qualifying writer exists.
         if (!best)
@@ -224,7 +224,7 @@ class FileIOCatalog {
      * @return The default options.
      */
     const IOOptions &getOptions(const std::string &ext, PhyDataType dt, const std::string &engine) const {
-        const Key4 *best = findBestKey(extSpecs, ext, dt, engine);
+        const KeyT *best = findBestKey(extSpecs, ext, dt, engine);
         if (!best)
             throw std::runtime_error("no suitable options found in the catalog");
         return extSpecs.at(*best).defaultOpts;
@@ -257,8 +257,8 @@ class FileIOCatalog {
                 continue; // writer-only; skip
 
             const std::string &ext = std::get<0>(k);
-            const std::string &engine = std::get<1>(k);
-            PhyDataType dt = static_cast<PhyDataType>(std::get<2>(k));
+            PhyDataType dt = static_cast<PhyDataType>(std::get<1>(k));
+            const std::string &engine = std::get<2>(k);
             int prio = std::get<3>(k);
             bool loaded = spec.reader != nullptr;
             os << "  [" << (loaded ? "    " : "non-") << "loaded] ext='" << ext
@@ -283,8 +283,8 @@ class FileIOCatalog {
                 continue; // reader-only; skip
 
             const std::string &ext = std::get<0>(k);
-            const std::string &engine = std::get<1>(k);
-            PhyDataType dt = static_cast<PhyDataType>(std::get<2>(k));
+            PhyDataType dt = static_cast<PhyDataType>(std::get<1>(k));
+            const std::string &engine = std::get<2>(k);
             int prio = std::get<3>(k);
             bool loaded = spec.writer != nullptr;
             os << "  [" << (loaded ? "    " : "non-") << "loaded] ext='" << ext
@@ -324,7 +324,8 @@ class FileIOCatalog {
     /**
      * @brief Composite key of a reader/writer in the catalog.
      */
-    using Key4 = std::tuple<std::string /*ext*/, std::string /*engine*/, PhyDataType /*dt*/, int /*priority*/>;
+    using KeyT = std::tuple<std::string /*file format (filename extension)*/, PhyDataType /*physical data type*/,
+                            std::string /*engine*/, int /*priority*/>;
 
     /**
      * @brief Returns the key of the best matching reader/writer for the given file format and physical data type. If
@@ -339,13 +340,13 @@ class FileIOCatalog {
      * @return The key.
      */
     template <class MapT>
-    static const Key4 *findBestKey(const MapT &m, const std::string &ext, PhyDataType dt, const std::string &engine) {
-        const Key4 *best = nullptr;
+    static const KeyT *findBestKey(const MapT &m, const std::string &ext, PhyDataType dt, const std::string &engine) {
+        const KeyT *best = nullptr;
         for (auto &kv : m) {
             const auto &k = kv.first;
             const auto &kExt = std::get<0>(k);
-            const auto &kEngine = std::get<1>(k);
-            const auto kDt = std::get<2>(k);
+            const auto kDt = std::get<1>(k);
+            const auto &kEngine = std::get<2>(k);
             const auto kPrio = std::get<3>(k);
             if (kExt == ext && kDt == dt && (engine.empty() || kEngine == engine)) {
                 if (!best || std::get<3>(*best) < kPrio)
@@ -362,7 +363,7 @@ class FileIOCatalog {
      * @param k The key of the reader to return.
      * @return The reader function.
      */
-    GenericReader ensureReaderLoaded(const Key4 &k) {
+    GenericReader ensureReaderLoaded(const KeyT &k) {
         auto it = extSpecs.find(k);
         if (it == extSpecs.end())
             throw std::runtime_error("no reader for requested key");
@@ -402,7 +403,7 @@ class FileIOCatalog {
      * @param k The key of the writer to return.
      * @return The writer function.
      */
-    GenericWriter ensureWriterLoaded(const Key4 &k) {
+    GenericWriter ensureWriterLoaded(const KeyT &k) {
         auto it = extSpecs.find(k);
         if (it == extSpecs.end())
             throw std::runtime_error("no writer for requested key");
@@ -440,7 +441,7 @@ class FileIOCatalog {
      *
      * Populated upon registration of an IO extension.
      */
-    std::map<Key4, IOExtensionSpec> extSpecs;
+    std::map<KeyT, IOExtensionSpec> extSpecs;
 
     /**
      * @brief Handles of shared libraries opened using `dlopen()`, by path to shared lib.
