@@ -155,6 +155,9 @@ class FileIOCatalog {
     void registerIOExtension(const std::string &ext, PhyDataType dt, const std::string &engine, int priority,
                              const IOOptions &defaultOpts, const std::string &libPath, const std::string &readerSymbol,
                              const std::string &writerSymbol) {
+        if (readerSymbol.empty() && writerSymbol.empty())
+            throw std::runtime_error("an IO extension must specify a reader and/or a writer");
+
         Key4 k{ext, engine, dt, priority};
 
         // Reject if anything already exists for this full key
