@@ -262,9 +262,6 @@ extern "C" void readMatrixMarket__CSRMatrix(void *&res, const FileMetaData &fmd,
 extern "C" void writeCsv__DenseMatrix(void const *arg, const FileMetaData &fmd, const char *filename, IOOptions &opts,
                                       DaphneContext *ctx) {
     File *file = openFileForWrite(filename);
-    FileMetaData metaData(reinterpret_cast<const Structure *>(arg)->getNumRows(),
-                          reinterpret_cast<const Structure *>(arg)->getNumCols(), true, fmd.schema[0]);
-    MetaDataParser::writeMetaData(filename, metaData);
 
 #define MAKE_CASE(vtc, VT)                                                                                             \
     case vtc:                                                                                                          \
@@ -292,18 +289,8 @@ extern "C" void writeCsv__DenseMatrix(void const *arg, const FileMetaData &fmd, 
 
 extern "C" void writeCsv__Frame(void const *arg, const FileMetaData &fmd, const char *filename, IOOptions &opts,
                                 DaphneContext *ctx) {
-    auto argFrm = reinterpret_cast<const Frame *>(arg);
-
     File *file = openFileForWrite(filename);
-    std::vector<ValueTypeCode> vtcs;
-    std::vector<std::string> labels;
-    for (size_t i = 0; i < argFrm->getNumCols(); i++) {
-        vtcs.push_back(argFrm->getSchema()[i]);
-        labels.push_back(argFrm->getLabels()[i]);
-    }
-    FileMetaData metaData(argFrm->getNumRows(), argFrm->getNumCols(), false, vtcs, labels);
-    MetaDataParser::writeMetaData(filename, metaData);
-    writeCsv(argFrm, file);
+    writeCsv(reinterpret_cast<const Frame *>(arg), file);
     closeFile(file);
 }
 
@@ -374,10 +361,6 @@ extern "C" void readDBDF__CSRMatrix(void *&res, const FileMetaData &fmd, const c
 
 extern "C" void writeDBDF__DenseMatrix(void const *arg, const FileMetaData &fmd, const char *filename, IOOptions &,
                                        DaphneContext *) {
-    FileMetaData metaData(reinterpret_cast<const Structure *>(arg)->getNumRows(),
-                          reinterpret_cast<const Structure *>(arg)->getNumCols(), true, fmd.schema[0]);
-    MetaDataParser::writeMetaData(filename, metaData);
-
 #define MAKE_CASE(vtc, VT)                                                                                             \
     case vtc:                                                                                                          \
         writeDaphne(reinterpret_cast<const DenseMatrix<VT> *>(arg), filename);                                         \
