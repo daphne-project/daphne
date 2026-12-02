@@ -122,6 +122,45 @@ extern "C" void readCsv__Frame(void *&res, const FileMetaData &fmd, const char *
 }
 
 // ********************************************************************************
+// Write CSV
+// ********************************************************************************
+
+extern "C" void writeCsv__DenseMatrix(void const *arg, const FileMetaData &fmd, const char *filename, IOOptions &opts,
+                                      DaphneContext *ctx) {
+    File *file = openFileForWrite(filename);
+
+#define MAKE_CASE(vtc, VT)                                                                                             \
+    case vtc:                                                                                                          \
+        writeCsv(reinterpret_cast<const DenseMatrix<VT> *>(arg), file);                                                \
+        break;
+
+    switch (fmd.schema[0]) {
+        MAKE_CASE(ValueTypeCode::F64, double);
+        MAKE_CASE(ValueTypeCode::F32, float);
+        MAKE_CASE(ValueTypeCode::UI64, uint64_t);
+        MAKE_CASE(ValueTypeCode::UI32, uint32_t);
+        MAKE_CASE(ValueTypeCode::UI8, uint8_t);
+        MAKE_CASE(ValueTypeCode::SI64, int64_t);
+        MAKE_CASE(ValueTypeCode::SI32, int32_t);
+        MAKE_CASE(ValueTypeCode::SI8, int8_t);
+        MAKE_CASE(ValueTypeCode::STR, std::string);
+    default:
+        throw std::runtime_error("unsupported value type");
+    }
+
+#undef MAKE_CASE
+
+    closeFile(file);
+}
+
+extern "C" void writeCsv__Frame(void const *arg, const FileMetaData &fmd, const char *filename, IOOptions &opts,
+                                DaphneContext *ctx) {
+    File *file = openFileForWrite(filename);
+    writeCsv(reinterpret_cast<const Frame *>(arg), file);
+    closeFile(file);
+}
+
+// ********************************************************************************
 // Read Parquet
 // ********************************************************************************
 
@@ -253,45 +292,6 @@ extern "C" void readMatrixMarket__CSRMatrix(void *&res, const FileMetaData &fmd,
     }
 
 #undef MAKE_CASE
-}
-
-// ********************************************************************************
-// Write CSV
-// ********************************************************************************
-
-extern "C" void writeCsv__DenseMatrix(void const *arg, const FileMetaData &fmd, const char *filename, IOOptions &opts,
-                                      DaphneContext *ctx) {
-    File *file = openFileForWrite(filename);
-
-#define MAKE_CASE(vtc, VT)                                                                                             \
-    case vtc:                                                                                                          \
-        writeCsv(reinterpret_cast<const DenseMatrix<VT> *>(arg), file);                                                \
-        break;
-
-    switch (fmd.schema[0]) {
-        MAKE_CASE(ValueTypeCode::F64, double);
-        MAKE_CASE(ValueTypeCode::F32, float);
-        MAKE_CASE(ValueTypeCode::UI64, uint64_t);
-        MAKE_CASE(ValueTypeCode::UI32, uint32_t);
-        MAKE_CASE(ValueTypeCode::UI8, uint8_t);
-        MAKE_CASE(ValueTypeCode::SI64, int64_t);
-        MAKE_CASE(ValueTypeCode::SI32, int32_t);
-        MAKE_CASE(ValueTypeCode::SI8, int8_t);
-        MAKE_CASE(ValueTypeCode::STR, std::string);
-    default:
-        throw std::runtime_error("unsupported value type");
-    }
-
-#undef MAKE_CASE
-
-    closeFile(file);
-}
-
-extern "C" void writeCsv__Frame(void const *arg, const FileMetaData &fmd, const char *filename, IOOptions &opts,
-                                DaphneContext *ctx) {
-    File *file = openFileForWrite(filename);
-    writeCsv(reinterpret_cast<const Frame *>(arg), file);
-    closeFile(file);
 }
 
 // ********************************************************************************
