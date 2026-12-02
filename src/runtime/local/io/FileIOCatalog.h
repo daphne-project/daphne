@@ -42,8 +42,6 @@ static std::string phyDataTypes[] = {"Frame", "DenseMatrix", "CSRMatrix"};
 /**
  * @brief Options of readers/writers (key-value pairs).
  */
-// TODO move to another file; otherwise, all readers/writers need to include FileIOCatalog.h (which seems
-// counter-intuitive), since this type is part of the reader/writer signature
 using IOOptions = std::map<std::string, std::string>;
 
 /**

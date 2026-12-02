@@ -19,7 +19,7 @@
 #include <runtime/local/datastructures/DataObjectFactory.h>
 #include <runtime/local/datastructures/DenseMatrix.h>
 #include <runtime/local/datastructures/Frame.h>
-#include <runtime/local/io/FileIOCatalog.h> // TODO only for IOOptions
+#include <runtime/local/io/FileIOCatalog.h>
 #include <runtime/local/io/FileMetaData.h>
 #include <runtime/local/io/ReadCsv.h>
 #include <runtime/local/io/ReadDaphne.h>
