@@ -24,8 +24,8 @@
 #include <cstddef>
 #include <dlfcn.h>
 
-IOOptions mergeOptions(const std::string &ext, PhyDataType dt, const std::string &engine, const Frame *opts,
-                       FileIOCatalog &cat) {
+IOOptions FileIOCatalog::mergeOptions(const std::string &ext, PhyDataType dt, const std::string &engine,
+                                      const Frame *opts, FileIOCatalog &cat) {
     // Ask the catalog for defaults for this (ext, dt, engine).
     // If engine == "", catalog should pick highest-priority impl.
     const IOOptions &defaults = cat.getOptions(ext, dt, engine);
@@ -85,7 +85,7 @@ IOOptions mergeOptions(const std::string &ext, PhyDataType dt, const std::string
     return merged;
 }
 
-std::string extractEngine(const Frame *opts) {
+std::string FileIOCatalog::extractEngine(const Frame *opts) {
     const size_t numRows = opts->getNumRows();
     const size_t numCols = opts->getNumCols();
 

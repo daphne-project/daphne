@@ -54,20 +54,6 @@ struct IOExtensionSpec {
 };
 
 /**
- * @brief Function type of a file reader.
- */
-// TODO maybe make this a public member of FileIOCatalog
-using GenericReader = std::function<void(void *res, const FileMetaData &fmd, const char *filename,
-                                         const IOOptions &opts, DaphneContext *ctx)>;
-
-/**
- * @brief Function type of a file writer.
- */
-// TODO maybe make this a public member of FileIOCatalog
-// TODO why do we need the file meta data here
-using GenericWriter = std::function<void(const void *data, const FileMetaData &fmd, const char *filename,
-                                         const IOOptions &opts, DaphneContext *ctx)>;
-/**
  * @brief Stores information on file readers/writers registered in DAPHNE.
  *
  * Each file IO extension is represented by:
@@ -92,15 +78,22 @@ using GenericWriter = std::function<void(const void *data, const FileMetaData &f
 class FileIOCatalog {
   public:
     /**
+     * @brief Function type of a file reader.
+     */
+    using GenericReader = std::function<void(void *res, const FileMetaData &fmd, const char *filename,
+                                             const IOOptions &opts, DaphneContext *ctx)>;
+
+    /**
+     * @brief Function type of a file writer.
+     */
+    // TODO why do we need the file meta data here
+    using GenericWriter = std::function<void(const void *data, const FileMetaData &fmd, const char *filename,
+                                             const IOOptions &opts, DaphneContext *ctx)>;
+
+    /**
      * @brief Default constructor.
      */
     FileIOCatalog() = default;
-
-    // TODO remove, make read/write always use the catalog from the DaphneContext
-    static FileIOCatalog &instance() {
-        static FileIOCatalog inst;
-        return inst;
-    }
 
     /**
      * @brief Registers a pair of functions as a reader/writer for a certain file format.
@@ -275,8 +268,6 @@ class FileIOCatalog {
                << "  lib='" << spec.libPath << "'"
                << "\n";
         }
-        // TODO remove
-        os << std::flush;
     }
 
     // TODO maybe call this in getWriter() when no suitable writer is found
@@ -330,9 +321,32 @@ class FileIOCatalog {
                << "  lib='" << spec.libPath << "'"
                << "\n";
         }
-        // TODO remove
-        os << std::flush;
     }
+
+    /**
+     * @brief Merges the given reader/writer options with the default options (overrides the defaults with the given
+     * ones).
+     *
+     * @param ext The file format (filename extension).
+     * @param dt The physical data type.
+     * @param engine The engine name. If specified, the default options of the reader/writer of this engine are used;
+     * otherwise (empty string), the options of the highest-priority reader/writer of any engine are used.
+     * @param opts The given reader/writer options. Key-value pairs represented by a single-row `Frame` with one column
+     * per specified option (the column label is the key, the uvalue in row 0 is the value).
+     * @param cat The `FileIOCatalog` to use.
+     * @return The merged options represented by an instance of `IOOptions`.
+     */
+    static IOOptions mergeOptions(const std::string &ext, PhyDataType dt, const std::string &engine, const Frame *opts,
+                                  FileIOCatalog &cat);
+
+    /**
+     * @brief Extracts the engine name from the given reader/writer options.
+     *
+     * @param opts The given reader/writer options. Key-value pairs represented by a single-row `Frame` with one column
+     * per specified option (the column label is the key, the value in row 0 is the value).
+     * @return The value for key "engine"; or an empty string if this key does not exist.
+     */
+    static std::string extractEngine(const Frame *opts);
 
   private:
     /**
@@ -474,29 +488,3 @@ class FileIOCatalog {
      */
     std::map<std::string, void *> libHandles;
 };
-
-/**
- * @brief Merges the given reader/writer options with the default options (overrides the defaults with the given ones).
- *
- * @param ext The file format (filename extension).
- * @param dt The physical data type.
- * @param engine The engine name. If specified, the default options of the reader/writer of this engine are used;
- * otherwise (empty string), the options of the highest-priority reader/writer of any engine are used.
- * @param opts The given reader/writer options. Key-value pairs represented by a single-row `Frame` with one column per
- * specified option (the column label is the key, the value in row 0 is the value).
- * @param cat The `FileIOCatalog` to use.
- * @return The merged options represented by an instance of `IOOptions`.
- */
-// TODO make this a member of FileIOCatalog
-IOOptions mergeOptions(const std::string &ext, PhyDataType dt, const std::string &engine, const Frame *opts,
-                       FileIOCatalog &cat);
-
-/**
- * @brief Extracts the engine name from the given reader/writer options.
- *
- * @param opts The given reader/writer options. Key-value pairs represented by a single-row `Frame` with one column per
- * specified option (the column label is the key, the value in row 0 is the value).
- * @return The value for key "engine"; or an empty string if this key does not exist.
- */
-// TODO make this a member of FileIOCatalog
-std::string extractEngine(const Frame *opts);

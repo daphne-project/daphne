@@ -76,16 +76,16 @@ template <typename VT> struct Read<DenseMatrix<VT>> {
 #endif
             {
                 PhyDataType dt = PhyDataType::DENSEMATRIX;
-                auto &catalog = ctx ? ctx->config.fileioCatalog : FileIOCatalog::instance();
+                auto &catalog = ctx->config.fileioCatalog;
 
                 // Get the engine (may be "")
-                std::string engine = extractEngine(opts);
+                std::string engine = FileIOCatalog::extractEngine(opts);
 
                 // Select reader with engine hint
                 auto reader = catalog.getReader(ext, dt, engine);
 
                 // Merge user overrides using defaults for that engine
-                IOOptions mergedOpts = mergeOptions(ext, dt, engine, opts, catalog);
+                IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
 
                 reader(&res, fmd, filename, mergedOpts, ctx);
             }
@@ -105,16 +105,16 @@ template <typename VT> struct Read<CSRMatrix<VT>> {
             FileMetaData fmd = MetaDataParser::readMetaData(filename);
             std::string ext(std::filesystem::path(filename).extension());
             PhyDataType dt = PhyDataType::CSRMATRIX;
-            auto &catalog = ctx ? ctx->config.fileioCatalog : FileIOCatalog::instance();
+            auto &catalog = ctx->config.fileioCatalog;
 
             // Get the engine (may be "")
-            std::string engine = extractEngine(opts);
+            std::string engine = FileIOCatalog::extractEngine(opts);
 
             // Select reader with engine hint
             auto reader = catalog.getReader(ext, dt, engine);
 
             // Merge user overrides using defaults for that engine
-            IOOptions mergedOpts = mergeOptions(ext, dt, engine, opts, catalog);
+            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
 
             reader(&res, fmd, filename, mergedOpts, ctx);
         } catch (const std::exception &e) {
@@ -133,16 +133,16 @@ template <> struct Read<Frame> {
             FileMetaData fmd = MetaDataParser::readMetaData(filename);
             std::string ext(std::filesystem::path(filename).extension());
             PhyDataType dt = PhyDataType::FRAME;
-            auto &catalog = ctx ? ctx->config.fileioCatalog : FileIOCatalog::instance();
+            auto &catalog = ctx->config.fileioCatalog;
 
             // Get the engine (may be "")
-            std::string engine = extractEngine(opts);
+            std::string engine = FileIOCatalog::extractEngine(opts);
 
             // Select reader with engine hint
             auto reader = catalog.getReader(ext, dt, engine);
 
             // Merge user overrides using defaults for that engine
-            IOOptions mergedOpts = mergeOptions(ext, dt, engine, opts, catalog);
+            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
 
             reader(&res, fmd, filename, mergedOpts, ctx);
         } catch (const std::exception &e) {
