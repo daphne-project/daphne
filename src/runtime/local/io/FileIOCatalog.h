@@ -32,8 +32,15 @@ class Frame;
 /**
  * @brief Enum for run-time representation of physical data types.
  */
-// TODO maybe make public member of FileIOCatalog
 enum class PhyDataType { FRAME, DENSEMATRIX, CSRMATRIX };
+
+/**
+ * @brief Array of the "names" of the `PhyDataType`s.
+ *
+ * Must contain the same elements as `PhyDataType` in the same order, such that we can obtain the name corresponding to
+ * a `PhyDataType` `dt` by `phyDataTypes[static_cast<int>(dt)]`.
+ */
+static std::string phyDataTypes[] = {"Frame", "DenseMatrix", "CSRMatrix"};
 
 /**
  * @brief Options of readers/writers (key-value pairs).
@@ -115,9 +122,8 @@ class FileIOCatalog {
 
         // Reject if anything already exists for this full key
         if (extSpecs.find(k) != extSpecs.end() || readers.find(k) != readers.end() || writers.find(k) != writers.end())
-            // TODO Print the human-readable name of the data type, not the numeric code.
             throw std::runtime_error("duplicate plug-in registration for filename extension `" + ext + "`, engine `" +
-                                     engine + "`, data type `" + std::to_string(static_cast<int>(dt)) +
+                                     engine + "`, data type `" + phyDataTypes[static_cast<int>(dt)] +
                                      "` and priority " + std::to_string(priority));
 
         extSpecs[k] = IOExtensionSpec{libPath, readerSymbol, writerSymbol};
@@ -224,19 +230,6 @@ class FileIOCatalog {
      * @param os The stream to print to.
      */
     void dumpReaders(std::ostream &os = std::cerr) const {
-        // TODO put this mapping in a central place (see the todo in registerIOExtension)
-        auto ioTypeName = [](PhyDataType t) {
-            switch (t) {
-            case PhyDataType::FRAME:
-                return "Frame";
-            case PhyDataType::DENSEMATRIX:
-                return "DenseMatrix";
-            case PhyDataType::CSRMATRIX:
-                return "CSRMatrix";
-            }
-            return "?";
-        };
-
         os << "=== FileIOCatalog: Readers ===\n";
 
         // 1) Loaded readers
@@ -246,8 +239,8 @@ class FileIOCatalog {
             const std::string &engine = std::get<1>(k);
             PhyDataType dt = static_cast<PhyDataType>(std::get<2>(k));
             int prio = std::get<3>(k);
-            os << "  [    loaded] ext='" << ext << "'  dt=" << ioTypeName(dt) << "  engine='" << engine
-               << "'  priority=" << prio << "\n";
+            os << "  [    loaded] ext='" << ext << "'  dt=" << phyDataTypes[static_cast<int>(dt)] << "  engine='"
+               << engine << "'  priority=" << prio << "\n";
         }
 
         // 2) Non-loaded reader facets that aren't loaded yet
@@ -263,8 +256,8 @@ class FileIOCatalog {
             const std::string &engine = std::get<1>(k);
             PhyDataType dt = static_cast<PhyDataType>(std::get<2>(k));
             int prio = std::get<3>(k);
-            os << "  [non-loaded] ext='" << ext << "'  dt=" << ioTypeName(dt) << "  engine='" << engine
-               << "'  priority=" << prio << "  symbol='" << spec.readerSymbol << "'"
+            os << "  [non-loaded] ext='" << ext << "'  dt=" << phyDataTypes[static_cast<int>(dt)] << "  engine='"
+               << engine << "'  priority=" << prio << "  symbol='" << spec.readerSymbol << "'"
                << "  lib='" << spec.libPath << "'"
                << "\n";
         }
@@ -277,19 +270,6 @@ class FileIOCatalog {
      * @param os The stream to print to.
      */
     void dumpWriters(std::ostream &os = std::cerr) const {
-        // TODO put this mapping in a central place (see the todo in registerIOExtension)
-        auto ioTypeName = [](PhyDataType t) {
-            switch (t) {
-            case PhyDataType::FRAME:
-                return "Frame";
-            case PhyDataType::DENSEMATRIX:
-                return "DenseMatrix";
-            case PhyDataType::CSRMATRIX:
-                return "CSRMatrix";
-            }
-            return "?";
-        };
-
         os << "=== FileIOCatalog: Writers ===\n";
 
         // 1) Loaded writers
@@ -299,8 +279,8 @@ class FileIOCatalog {
             const std::string &engine = std::get<1>(k);
             PhyDataType dt = static_cast<PhyDataType>(std::get<2>(k));
             int prio = std::get<3>(k);
-            os << "  [    loaded] ext='" << ext << "'  dt=" << ioTypeName(dt) << "  engine='" << engine
-               << "'  priority=" << prio << "\n";
+            os << "  [    loaded] ext='" << ext << "'  dt=" << phyDataTypes[static_cast<int>(dt)] << "  engine='"
+               << engine << "'  priority=" << prio << "\n";
         }
 
         // 2) Non-loaded writer facets that aren't loaded yet
@@ -316,8 +296,8 @@ class FileIOCatalog {
             const std::string &engine = std::get<1>(k);
             PhyDataType dt = static_cast<PhyDataType>(std::get<2>(k));
             int prio = std::get<3>(k);
-            os << "  [non-loaded] ext='" << ext << "'  dt=" << ioTypeName(dt) << "  engine='" << engine
-               << "'  priority=" << prio << "  symbol='" << spec.writerSymbol << "'"
+            os << "  [non-loaded] ext='" << ext << "'  dt=" << phyDataTypes[static_cast<int>(dt)] << "  engine='"
+               << engine << "'  priority=" << prio << "  symbol='" << spec.writerSymbol << "'"
                << "  lib='" << spec.libPath << "'"
                << "\n";
         }
