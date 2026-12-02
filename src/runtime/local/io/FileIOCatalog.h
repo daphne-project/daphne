@@ -233,7 +233,6 @@ class FileIOCatalog {
         return *this;
     }
 
-    // TODO maybe call this in getReader() when no suitable reader is found
     /**
      * @brief Prints information on the registered readers to the given stream.
      *
@@ -260,7 +259,6 @@ class FileIOCatalog {
         }
     }
 
-    // TODO maybe call this in getWriter() when no suitable writer is found
     /**
      * @brief Prints information on the registered writers to the given stream.
      *
