@@ -19,11 +19,8 @@
 #include <functional>
 #include <iostream>
 #include <map>
-#include <stdexcept>
 #include <string>
 #include <tuple>
-
-#include <dlfcn.h>
 
 struct FileMetaData;
 class DaphneContext;
@@ -139,12 +136,20 @@ class FileIOCatalog {
      */
     FileIOCatalog() = default;
 
-    ~FileIOCatalog() {
-        // Close all opened shared libraries.
-        for (auto [_, handle] : libHandles)
-            // TODO Should we do anything in case dlclose() fails (non-zero return value)?
-            dlclose(handle);
-    }
+    /**
+     * @brief Copy constructor.
+     */
+    FileIOCatalog(const FileIOCatalog &other);
+
+    /**
+     * @brief Destructor; closes all opened shared libraries.
+     */
+    ~FileIOCatalog();
+
+    /**
+     * @brief Assignment operator.
+     */
+    FileIOCatalog &operator=(const FileIOCatalog &other);
 
     /**
      * @brief Registers a pair of functions as a reader/writer for a certain file format.
@@ -161,20 +166,7 @@ class FileIOCatalog {
      */
     void registerIOExtension(const std::string &ext, PhyDataType dt, const std::string &engine, int priority,
                              const IOOptions &defaultOpts, const std::string &libPath, const std::string &readerSymbol,
-                             const std::string &writerSymbol) {
-        if (readerSymbol.empty() && writerSymbol.empty())
-            throw std::runtime_error("an IO extension must specify a reader and/or a writer");
-
-        KeyT k{ext, dt, engine, priority};
-
-        // Reject if anything already exists for this full key
-        if (extSpecs.find(k) != extSpecs.end())
-            throw std::runtime_error("duplicate plug-in registration for filename extension `" + ext + "`, engine `" +
-                                     engine + "`, data type `" + phyDataTypes[static_cast<int>(dt)] +
-                                     "` and priority " + std::to_string(priority));
-
-        extSpecs[k] = IOExtensionSpec{libPath, readerSymbol, writerSymbol, defaultOpts, nullptr, nullptr};
-    }
+                             const std::string &writerSymbol);
 
     /**
      * @brief Returns a reader function for the given file format and physical data type, using the given engine if
@@ -185,15 +177,7 @@ class FileIOCatalog {
      * @param engine The name of the preferred engine or an empty string if no particular engine is preferred.
      * @return The reader function.
      */
-    GenericReader getReader(const std::string &ext, PhyDataType dt, const std::string &engine) {
-        const KeyT *best = findBestKey(extSpecs, ext, dt, engine);
-
-        // Error, if no qualifying reader exists.
-        if (!best)
-            throw std::runtime_error("no suitable reader found in the catalog");
-
-        return ensureReaderLoaded(*best);
-    }
+    GenericReader getReader(const std::string &ext, PhyDataType dt, const std::string &engine);
 
     /**
      * @brief Returns a writer function for the given file format and physical data type, using the given engine if
@@ -204,15 +188,7 @@ class FileIOCatalog {
      * @param engine The name of the preferred engine or an empty string if no particular engine is preferred.
      * @return The writer function.
      */
-    GenericWriter getWriter(const std::string &ext, PhyDataType dt, const std::string &engine) {
-        const KeyT *best = findBestKey(extSpecs, ext, dt, engine);
-
-        // Error, if no qualifying writer exists.
-        if (!best)
-            throw std::runtime_error("no suitable writer found in the catalog");
-
-        return ensureWriterLoaded(*best);
-    }
+    GenericWriter getWriter(const std::string &ext, PhyDataType dt, const std::string &engine);
 
     /**
      * @brief Returns the default options of the highest-priority reader/writer pair for the given file format and
@@ -223,77 +199,21 @@ class FileIOCatalog {
      * @param engine The name of the preferred engine or an empty string if no particular engine is preferred.
      * @return The default options.
      */
-    const IOOptions &getOptions(const std::string &ext, PhyDataType dt, const std::string &engine) const {
-        const KeyT *best = findBestKey(extSpecs, ext, dt, engine);
-        if (!best)
-            throw std::runtime_error("no suitable options found in the catalog");
-        return extSpecs.at(*best).defaultOpts;
-    }
-
-    FileIOCatalog(const FileIOCatalog &other) {
-        extSpecs = other.extSpecs;
-        libHandles = other.libHandles; // shallow copy of handles is fine (process-global)
-    }
-
-    FileIOCatalog &operator=(const FileIOCatalog &other) {
-        if (this != &other) {
-            extSpecs = other.extSpecs;
-            libHandles = other.libHandles;
-        }
-        return *this;
-    }
+    const IOOptions &getOptions(const std::string &ext, PhyDataType dt, const std::string &engine) const;
 
     /**
      * @brief Prints information on the registered readers to the given stream.
      *
      * @param os The stream to print to.
      */
-    void dumpReaders(std::ostream &os = std::cerr) const {
-        os << "=== FileIOCatalog: Readers ===\n";
-        for (const auto &kv : extSpecs) {
-            const auto &k = kv.first;
-            const auto &spec = kv.second;
-            if (spec.readerSymbol.empty())
-                continue; // writer-only; skip
-
-            const std::string &ext = std::get<0>(k);
-            PhyDataType dt = static_cast<PhyDataType>(std::get<1>(k));
-            const std::string &engine = std::get<2>(k);
-            int prio = std::get<3>(k);
-            bool loaded = spec.reader != nullptr;
-            os << "  [" << (loaded ? "    " : "non-") << "loaded] ext='" << ext
-               << "'  dt=" << phyDataTypes[static_cast<int>(dt)] << "  engine='" << engine << "'  priority=" << prio
-               << "  symbol='" << spec.readerSymbol << "'"
-               << "  lib='" << spec.libPath << "'"
-               << "\n";
-        }
-    }
+    void dumpReaders(std::ostream &os = std::cerr) const;
 
     /**
      * @brief Prints information on the registered writers to the given stream.
      *
      * @param os The stream to print to.
      */
-    void dumpWriters(std::ostream &os = std::cerr) const {
-        os << "=== FileIOCatalog: Writers ===\n";
-        for (const auto &kv : extSpecs) {
-            const auto &k = kv.first;
-            const auto &spec = kv.second;
-            if (spec.writerSymbol.empty())
-                continue; // reader-only; skip
-
-            const std::string &ext = std::get<0>(k);
-            PhyDataType dt = static_cast<PhyDataType>(std::get<1>(k));
-            const std::string &engine = std::get<2>(k);
-            int prio = std::get<3>(k);
-            bool loaded = spec.writer != nullptr;
-            os << "  [" << (loaded ? "    " : "non-") << "loaded] ext='" << ext
-               << "'  dt=" << phyDataTypes[static_cast<int>(dt)] << "  engine='" << engine << "'  priority=" << prio
-               << "  symbol='" << spec.writerSymbol << "'"
-               << "  lib='" << spec.libPath << "'"
-               << "\n";
-        }
-    }
+    void dumpWriters(std::ostream &os = std::cerr) const;
 
     /**
      * @brief Merges the given reader/writer options with the default options (overrides the defaults with the given
@@ -332,29 +252,12 @@ class FileIOCatalog {
      * the engine is specified, only readers/writers of this engine are considered; otherwise (empty string), the key of
      * the highest-priority reader/writer of any engine is returned.
      *
-     * @tparam MapT The type of the map (e.g., `std::map<std::string, std::string>`).
-     * @param m The map to search in.
      * @param ext The file format (filename extension).
      * @param dt The physical data type.
      * @param engine The engine name.
      * @return The key.
      */
-    template <class MapT>
-    static const KeyT *findBestKey(const MapT &m, const std::string &ext, PhyDataType dt, const std::string &engine) {
-        const KeyT *best = nullptr;
-        for (auto &kv : m) {
-            const auto &k = kv.first;
-            const auto &kExt = std::get<0>(k);
-            const auto kDt = std::get<1>(k);
-            const auto &kEngine = std::get<2>(k);
-            const auto kPrio = std::get<3>(k);
-            if (kExt == ext && kDt == dt && (engine.empty() || kEngine == engine)) {
-                if (!best || std::get<3>(*best) < kPrio)
-                    best = &k;
-            }
-        }
-        return best;
-    }
+    const KeyT *findBestKey(const std::string &ext, PhyDataType dt, const std::string &engine) const;
 
     /**
      * @brief Returns the reader function for the reader with the given key; loads this function from the shared lib
@@ -363,38 +266,7 @@ class FileIOCatalog {
      * @param k The key of the reader to return.
      * @return The reader function.
      */
-    GenericReader ensureReaderLoaded(const KeyT &k) {
-        auto it = extSpecs.find(k);
-        if (it == extSpecs.end())
-            throw std::runtime_error("no reader for requested key");
-
-        auto &spec = it->second;
-
-        // If no reader function name is specified, error.
-        if (spec.readerSymbol.empty())
-            throw std::runtime_error("no reader symbol specified");
-
-        // If the reader function has already been used, reuse its function pointer.
-        if (spec.reader)
-            return spec.reader;
-
-        // If the reader function has not been used yet, load its shared lib (if necessary), retrieve the reader's
-        // function pointer, and keep it for later reuse.
-        void *&h = libHandles[spec.libPath];
-        if (!h) {
-            h = dlopen(spec.libPath.c_str(), RTLD_LAZY | RTLD_LOCAL);
-            if (!h)
-                throw std::runtime_error("dlopen() failed for `" + spec.libPath + "`: " + std::string(dlerror()));
-        }
-        using ReaderFn = void (*)(void *, const FileMetaData &, const char *, const IOOptions &, DaphneContext *);
-        void *sym = dlsym(h, spec.readerSymbol.c_str());
-        if (!sym)
-            throw std::runtime_error("dlsym() failed for ''" + spec.readerSymbol + "` in `" + spec.libPath +
-                                     "`: " + std::string(dlerror()));
-
-        spec.reader = GenericReader(reinterpret_cast<ReaderFn>(sym));
-        return spec.reader;
-    }
+    GenericReader ensureReaderLoaded(const KeyT &k);
 
     /**
      * @brief Returns the writer function for the writer with the given key; loads this function from the shared lib
@@ -403,38 +275,7 @@ class FileIOCatalog {
      * @param k The key of the writer to return.
      * @return The writer function.
      */
-    GenericWriter ensureWriterLoaded(const KeyT &k) {
-        auto it = extSpecs.find(k);
-        if (it == extSpecs.end())
-            throw std::runtime_error("no writer for requested key");
-
-        auto &spec = it->second;
-
-        // If no writer function name is specified, error.
-        if (spec.writerSymbol.empty())
-            throw std::runtime_error("no writer symbol specified");
-
-        // If the writer function has already been used, reuse its function pointer.
-        if (spec.writer)
-            return spec.writer;
-
-        // If the writerer function has not been used yet, load its shared lib (if necessary), retrieve the writer's
-        // function pointer, and keep it for later reuse.
-        void *&h = libHandles[spec.libPath];
-        if (!h) {
-            h = dlopen(spec.libPath.c_str(), RTLD_LAZY | RTLD_LOCAL);
-            if (!h)
-                throw std::runtime_error("dlopen() failed for `" + spec.libPath + "`: " + std::string(dlerror()));
-        }
-        using WriterFn = void (*)(const void *, const FileMetaData &, const char *, const IOOptions &, DaphneContext *);
-        void *sym = dlsym(h, spec.writerSymbol.c_str());
-        if (!sym)
-            throw std::runtime_error("dlsym() failed for `" + spec.writerSymbol + "` in `" + spec.libPath +
-                                     "`: " + std::string(dlerror()));
-
-        spec.writer = GenericWriter(reinterpret_cast<WriterFn>(sym));
-        return spec.writer;
-    }
+    GenericWriter ensureWriterLoaded(const KeyT &k);
 
     /**
      * @brief IO extension specifications, by key.
