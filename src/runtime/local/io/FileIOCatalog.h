@@ -139,6 +139,13 @@ class FileIOCatalog {
      */
     FileIOCatalog() = default;
 
+    ~FileIOCatalog() {
+        // Close all opened shared libraries.
+        for (auto [_, handle] : libHandles)
+            // TODO Should we do anything in case dlclose() fails (non-zero return value)?
+            dlclose(handle);
+    }
+
     /**
      * @brief Registers a pair of functions as a reader/writer for a certain file format.
      *
