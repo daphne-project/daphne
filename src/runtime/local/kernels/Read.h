@@ -60,7 +60,9 @@ template <class DTRes> void read(DTRes *&res, const char *filename, const Frame 
 template <typename VT> struct Read<DenseMatrix<VT>> {
     static void apply(DenseMatrix<VT> *&res, const char *filename, const Frame *opts, DCTX(ctx)) {
         try {
+            // Read the file meta data.
             FileMetaData fmd = MetaDataParser::readMetaData(filename);
+
             std::string ext(std::filesystem::path(filename).extension());
             // TODO Support HDFS through a file IO extension and remove this special case.
 #if USE_HDFS
@@ -75,18 +77,15 @@ template <typename VT> struct Read<DenseMatrix<VT>> {
             } else
 #endif
             {
+                // Key for looking up the reader.
                 PhyDataType dt = PhyDataType::DENSEMATRIX;
-                auto &catalog = ctx->config.fileioCatalog;
-
-                // Get the engine (may be "")
                 std::string engine = FileIOCatalog::extractEngine(opts);
 
-                // Select reader with engine hint
-                auto reader = catalog.getReader(ext, dt, engine);
+                // Look up the reader.
+                auto reader = ctx->config.fileioCatalog.getReader(ext, dt, engine);
 
-                // Merge user overrides using defaults for that engine
-                IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
-
+                // Call the reader with its default options overridden by the given options.
+                IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
                 reader(&res, fmd, filename, mergedOpts, ctx);
             }
         } catch (const std::exception &e) {
@@ -102,20 +101,19 @@ template <typename VT> struct Read<DenseMatrix<VT>> {
 template <typename VT> struct Read<CSRMatrix<VT>> {
     static void apply(CSRMatrix<VT> *&res, const char *filename, const Frame *opts, DCTX(ctx)) {
         try {
+            // Read the file meta data.
             FileMetaData fmd = MetaDataParser::readMetaData(filename);
+
+            // Key for looking up the reader.
             std::string ext(std::filesystem::path(filename).extension());
             PhyDataType dt = PhyDataType::CSRMATRIX;
-            auto &catalog = ctx->config.fileioCatalog;
-
-            // Get the engine (may be "")
             std::string engine = FileIOCatalog::extractEngine(opts);
 
-            // Select reader with engine hint
-            auto reader = catalog.getReader(ext, dt, engine);
+            // Look up the reader.
+            auto reader = ctx->config.fileioCatalog.getReader(ext, dt, engine);
 
-            // Merge user overrides using defaults for that engine
-            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
-
+            // Call the reader with its default options overridden by the given options.
+            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
             reader(&res, fmd, filename, mergedOpts, ctx);
         } catch (const std::exception &e) {
             throw std::runtime_error("error while reading file `" + std::string(filename) + "`: " + e.what());
@@ -130,20 +128,19 @@ template <typename VT> struct Read<CSRMatrix<VT>> {
 template <> struct Read<Frame> {
     static void apply(Frame *&res, const char *filename, const Frame *opts, DCTX(ctx)) {
         try {
+            // Read the file meta data.
             FileMetaData fmd = MetaDataParser::readMetaData(filename);
+
+            // Key for looking up the reader.
             std::string ext(std::filesystem::path(filename).extension());
             PhyDataType dt = PhyDataType::FRAME;
-            auto &catalog = ctx->config.fileioCatalog;
-
-            // Get the engine (may be "")
             std::string engine = FileIOCatalog::extractEngine(opts);
 
-            // Select reader with engine hint
-            auto reader = catalog.getReader(ext, dt, engine);
+            // Look up the reader.
+            auto reader = ctx->config.fileioCatalog.getReader(ext, dt, engine);
 
-            // Merge user overrides using defaults for that engine
-            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
-
+            // Call the reader with its default options overridden by the given options.
+            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
             reader(&res, fmd, filename, mergedOpts, ctx);
         } catch (const std::exception &e) {
             throw std::runtime_error("error while reading file `" + std::string(filename) + "`: " + e.what());

@@ -78,17 +78,19 @@ template <typename VT> struct Write<DenseMatrix<VT>> {
             } else
 #endif
             {
-                auto &catalog = ctx->config.fileioCatalog;
-                PhyDataType dt = PhyDataType::DENSEMATRIX;
-                std::string engine = FileIOCatalog::extractEngine(opts);
-                auto writer = catalog.getWriter(ext, dt, engine);
+                // Write the file meta data.
                 FileMetaData fmd(arg->getNumRows(), arg->getNumCols(), true, ValueTypeUtils::codeFor<VT>);
-
                 MetaDataParser::writeMetaData(filename, fmd);
 
-                // Merge user overrides from opts
-                IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
+                // Key for looking up the writer.
+                PhyDataType dt = PhyDataType::DENSEMATRIX;
+                std::string engine = FileIOCatalog::extractEngine(opts);
 
+                // Look up the writer.
+                auto writer = ctx->config.fileioCatalog.getWriter(ext, dt, engine);
+
+                // Call the writer with its default options overridden by the given options.
+                IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
                 writer(arg, fmd, filename, mergedOpts, ctx);
             }
         } catch (const std::exception &e) {
@@ -104,11 +106,7 @@ template <typename VT> struct Write<DenseMatrix<VT>> {
 template <> struct Write<Frame> {
     static void apply(const Frame *arg, const char *filename, const Frame *opts, DCTX(ctx)) {
         try {
-            std::string ext(std::filesystem::path(filename).extension());
-            auto &catalog = ctx->config.fileioCatalog;
-            PhyDataType dt = PhyDataType::FRAME;
-            std::string engine = FileIOCatalog::extractEngine(opts);
-            auto writer = catalog.getWriter(ext, dt, engine);
+            // Write the file meta data.
             std::vector<ValueTypeCode> vtcs;
             std::vector<std::string> labels;
             for (size_t i = 0; i < arg->getNumCols(); i++) {
@@ -118,9 +116,16 @@ template <> struct Write<Frame> {
             FileMetaData fmd(arg->getNumRows(), arg->getNumCols(), false, vtcs, labels);
             MetaDataParser::writeMetaData(filename, fmd);
 
-            // Merge user overrides from opts
-            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
+            // Key for looking up the writer.
+            std::string ext(std::filesystem::path(filename).extension());
+            PhyDataType dt = PhyDataType::FRAME;
+            std::string engine = FileIOCatalog::extractEngine(opts);
 
+            // Look up the writer.
+            auto writer = ctx->config.fileioCatalog.getWriter(ext, dt, engine);
+
+            // Call the writer with its default options overridden by the given options.
+            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
             writer(arg, fmd, filename, mergedOpts, ctx);
         } catch (const std::exception &e) {
             throw std::runtime_error("error while writing file `" + std::string(filename) + "`: " + e.what());
@@ -135,8 +140,12 @@ template <> struct Write<Frame> {
 template <typename VT> struct Write<Matrix<VT>> {
     static void apply(const Matrix<VT> *arg, const char *filename, const Frame *opts, DCTX(ctx)) {
         try {
+            // Write the file meta data.
+            FileMetaData fmd(arg->getNumRows(), arg->getNumCols(), true, ValueTypeUtils::codeFor<VT>);
+            MetaDataParser::writeMetaData(filename, fmd);
+
+            // Key for looking up the writer.
             std::string ext(std::filesystem::path(filename).extension());
-            auto &catalog = ctx->config.fileioCatalog;
             PhyDataType dt;
             if (dynamic_cast<DenseMatrix<VT> *>(arg))
                 dt = PhyDataType::DENSEMATRIX;
@@ -145,14 +154,12 @@ template <typename VT> struct Write<Matrix<VT>> {
             else
                 throw std::runtime_error("unexpected physical data type");
             std::string engine = FileIOCatalog::extractEngine(opts);
-            auto writer = catalog.getWriter(ext, dt, engine);
-            FileMetaData fmd(arg->getNumRows(), arg->getNumCols(), true, ValueTypeUtils::codeFor<VT>);
 
-            MetaDataParser::writeMetaData(filename, fmd);
+            // Look up the writer.
+            auto writer = ctx->config.fileioCatalog.getWriter(ext, dt, engine);
 
-            // Merge user overrides from opts
-            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, catalog);
-
+            // Call the writer with its default options overridden by the given options.
+            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
             writer(arg, fmd, filename, mergedOpts, ctx);
         } catch (const std::exception &e) {
             throw std::runtime_error("error while writing file `" + std::string(filename) + "`: " + e.what());
