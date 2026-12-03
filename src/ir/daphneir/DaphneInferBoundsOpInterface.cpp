@@ -23,6 +23,8 @@ namespace mlir::daphne {
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <vector>
 
@@ -30,30 +32,78 @@ using namespace mlir;
 using namespace mlir::OpTrait;
 
 // ****************************************************************************
+// Utilities
+// ****************************************************************************
+
+using BoundsPair = std::pair<std::optional<double>, std::optional<double>>;
+
+static BoundsPair unknownBounds() { return {std::nullopt, std::nullopt}; }
+
+/**
+ * @brief Returns the bounds stored in the type of the given value, or unknown
+ * bounds if the value is not a matrix.
+ */
+static BoundsPair getBoundsOrUnknownFromType(Value v) {
+    if (auto mt = llvm::dyn_cast<daphne::MatrixType>(v.getType()))
+        return {mt.getLowerBound(), mt.getUpperBound()};
+    return unknownBounds();
+}
+
+/**
+ * @brief Returns the value of the given constant scalar as a double, if it is
+ * a floating-point or integer constant that is exactly representable as a
+ * double. Returns `std::nullopt` otherwise (non-constant, NaN, or an integer
+ * whose magnitude exceeds 2^53, which could be rounded inwards).
+ */
+static std::optional<double> getConstantAsDouble(Value v) {
+    constexpr double maxExactInt = 9007199254740992.0; // 2^53
+    Type t = v.getType();
+    if (t.isUnsignedInteger()) {
+        auto c = CompilerUtils::isConstant<uint64_t>(v);
+        if (c.first && static_cast<double>(c.second) <= maxExactInt)
+            return static_cast<double>(c.second);
+        return std::nullopt;
+    }
+    if (t.isSignedInteger(64) || t.isIndex()) {
+        // Note: CompilerUtils reads integer constants via getLimitedValue(),
+        // which yields the correct signed value only for 64-bit integers.
+        // Signed integers of other widths and booleans are not supported yet.
+        auto c = CompilerUtils::isConstant<int64_t>(v);
+        if (c.first && std::abs(static_cast<double>(c.second)) <= maxExactInt)
+            return static_cast<double>(c.second);
+        return std::nullopt;
+    }
+    if (llvm::isa<IntegerType>(t))
+        return std::nullopt;
+    auto c = CompilerUtils::isConstant<double>(v);
+    if (c.first && !std::isnan(c.second))
+        return c.second;
+    return std::nullopt;
+}
+
+// ****************************************************************************
 // Inference interface implementations
 // ****************************************************************************
 
-// TODO: Support integer constants once the bounds representation is settled.
 std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::RandMatrixOp::inferBounds() {
-    // Try to get the generation bounds as floating-point constants.
-    auto minC = CompilerUtils::isConstant<double>(getMin());
-    auto maxC = CompilerUtils::isConstant<double>(getMax());
-    if (minC.first && maxC.first && !std::isnan(minC.second) && !std::isnan(maxC.second)) {
+    // Try to get the generation bounds as constants (floating-point or integer).
+    auto minC = getConstantAsDouble(getMin());
+    auto maxC = getConstantAsDouble(getMax());
+    if (minC && maxC) {
         auto sparsity = CompilerUtils::isConstant<double>(getSparsity());
         if (sparsity.first && sparsity.second == 1.0)
-            return {{minC.second, maxC.second}};
+            return {{*minC, *maxC}};
         // Unless fully dense, generated matrices may also contain zeros.
-        return {{std::min(minC.second, 0.0), std::max(maxC.second, 0.0)}};
+        return {{std::min(*minC, 0.0), std::max(*maxC, 0.0)}};
     }
-    return {{std::nullopt, std::nullopt}};
+    return {unknownBounds()};
 }
 
 std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::FillOp::inferBounds() {
-    // A constant floating-point fill has equal lower and upper bounds.
-    auto fillC = CompilerUtils::isConstant<double>(getArg());
-    if (fillC.first && !std::isnan(fillC.second))
-        return {{fillC.second, fillC.second}};
-    return {{std::nullopt, std::nullopt}};
+    // A constant fill (floating-point or integer) has equal lower and upper bounds.
+    if (auto fillC = getConstantAsDouble(getArg()))
+        return {{*fillC, *fillC}};
+    return {unknownBounds()};
 }
 
 std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::OrderOp::inferBounds() {
@@ -133,6 +183,81 @@ std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::EwN
     return {{0.0, 1.0}};
 }
 
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::SeqOp::inferBounds() {
+    // Only integer sequences are supported for now: for floating-point
+    // sequences, the last generated value may exceed `to` by a small rounding
+    // error (see the seq-kernel), so `to` would not be a sound upper bound.
+    if (!getFrom().getType().isSignedInteger(64))
+        return {unknownBounds()};
+    auto from = CompilerUtils::isConstant<int64_t>(getFrom());
+    auto to = CompilerUtils::isConstant<int64_t>(getTo());
+    auto inc = CompilerUtils::isConstant<int64_t>(getInc());
+    if (!from.first || !to.first || !inc.first || inc.second == 0)
+        return {unknownBounds()};
+    // Avoid overflows and inexact conversions to double for huge values.
+    constexpr int64_t maxExactInt = int64_t(1) << 53;
+    if (std::abs(from.second) > maxExactInt || std::abs(to.second) > maxExactInt)
+        return {unknownBounds()};
+    if ((from.second < to.second && inc.second < 0) || (from.second > to.second && inc.second > 0))
+        // The result is empty, bounds are not defined.
+        return {unknownBounds()};
+    // The last generated value is the last step from `from` that does not pass `to`.
+    const int64_t last = from.second + ((to.second - from.second) / inc.second) * inc.second;
+    const double lo = static_cast<double>(std::min(from.second, last));
+    const double hi = static_cast<double>(std::max(from.second, last));
+    return {{lo, hi}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::SampleOp::inferBounds() {
+    // Values are drawn from [0, range - 1] for integer ranges and from
+    // [0, range) for floating-point ranges (see the sample-kernel).
+    auto range = getConstantAsDouble(getRange());
+    if (!range || *range <= 0)
+        return {unknownBounds()};
+    if (llvm::isa<IntegerType>(getRange().getType()) || getRange().getType().isIndex())
+        return {{0.0, *range - 1}};
+    return {{0.0, *range}};
+}
+
+/**
+ * @brief Bounds of the result of an index aggregation (idxmin/idxmax), whose
+ * values are positions in [0, n - 1] along the aggregated dimension of size n.
+ */
+static BoundsPair idxAggBounds(ssize_t n) {
+    if (n <= 0)
+        // Unknown (-1) or empty (0) dimension.
+        return unknownBounds();
+    return {0.0, static_cast<double>(n - 1)};
+}
+
+static ssize_t numColsOrUnknown(Value v) {
+    if (auto mt = llvm::dyn_cast<daphne::MatrixType>(v.getType()))
+        return mt.getNumCols();
+    return -1;
+}
+
+static ssize_t numRowsOrUnknown(Value v) {
+    if (auto mt = llvm::dyn_cast<daphne::MatrixType>(v.getType()))
+        return mt.getNumRows();
+    return -1;
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::RowAggIdxMinOp::inferBounds() {
+    return {idxAggBounds(numColsOrUnknown(getArg()))};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::RowAggIdxMaxOp::inferBounds() {
+    return {idxAggBounds(numColsOrUnknown(getArg()))};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::ColAggIdxMinOp::inferBounds() {
+    return {idxAggBounds(numRowsOrUnknown(getArg()))};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::ColAggIdxMaxOp::inferBounds() {
+    return {idxAggBounds(numRowsOrUnknown(getArg()))};
+}
+
 // ****************************************************************************
 // Inference function
 // ****************************************************************************
@@ -141,7 +266,17 @@ std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::try
     if (auto inferBoundsOp = llvm::dyn_cast<daphne::InferBounds>(op))
         // If the operation implements the inference interface, we apply that.
         return inferBoundsOp.inferBounds();
-    else {
+    else if (op->getNumResults() == 1) {
+        // If the operation does not implement the inference interface and has
+        // exactly one result, we utilize its bounds inference traits.
+        if (op->hasTrait<BoundsFromArg>())
+            return {getBoundsOrUnknownFromType(op->getOperand(0))};
+        if (op->hasTrait<BoundsZeroOne>())
+            return {{0.0, 1.0}};
+        if (op->hasTrait<BoundsMinusOneOne>())
+            return {{-1.0, 1.0}};
+        return {unknownBounds()};
+    } else {
         // If the operation does not implement the inference interface
         // we return unknown bounds for each result.
         std::vector<std::pair<std::optional<double>, std::optional<double>>> bounds;
