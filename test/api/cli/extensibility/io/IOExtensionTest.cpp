@@ -87,28 +87,28 @@ TEST_CASE("extension_io", TAG_EXTENSIBILITY) {
 
     // If an invalid value is specified for the priority, DAPHNE must stop, even if the kernel extension itself exists.
     SECTION("invalid registration, invalid priority (empty)") { // must fail
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptReadMatrixNoEnginePath, "--fileio-ext",
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptReadMatrixNoEnginePath, "--fileio-ext",
                               (extDummy1Path + ":").c_str(), "--args", nothingInDummyArg.c_str());
     }
     SECTION("invalid registration, invalid priority (float)") { // must fail
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptReadMatrixNoEnginePath, "--fileio-ext",
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptReadMatrixNoEnginePath, "--fileio-ext",
                               (extDummy1Path + ":0.1").c_str(), "--args", nothingInDummyArg.c_str());
     }
     SECTION("invalid registration, invalid priority (string)") { // must fail
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptReadMatrixNoEnginePath, "--fileio-ext",
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptReadMatrixNoEnginePath, "--fileio-ext",
                               (extDummy1Path + ":abc").c_str(), "--args", nothingInDummyArg.c_str());
     }
     SECTION("invalid registration, invalid priority (integer and string)") { // must fail
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptReadMatrixNoEnginePath, "--fileio-ext",
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptReadMatrixNoEnginePath, "--fileio-ext",
                               (extDummy1Path + ":123abc").c_str(), "--args", nothingInDummyArg.c_str());
     }
     SECTION("invalid registration, invalid priority (too huge integer)") { // must fail
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptReadMatrixNoEnginePath, "--fileio-ext",
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptReadMatrixNoEnginePath, "--fileio-ext",
                               (extDummy1Path + ":99999999999999999999").c_str(), "--args", nothingInDummyArg.c_str());
     }
     // Duplicate registrations are not allowed.
     SECTION("invalid registration, duplicate, 2x the same extension") { // must fail
-        checkDaphneStatusCode(StatusCode::PARSER_ERROR, scriptReadMatrixNoEnginePath, "--fileio-ext",
+        checkDaphneStatusCode(StatusCode::PARSER_ERROR, false, scriptReadMatrixNoEnginePath, "--fileio-ext",
                               extDummy1Path.c_str(), "--fileio-ext", extDummy1Path.c_str(), "--args",
                               nothingInDummyArg.c_str());
     }
@@ -156,7 +156,7 @@ TEST_CASE("extension_io", TAG_EXTENSIBILITY) {
             (extDummy2Path + ":0").c_str(), "--args", (nothingInDummyArg + ",engine=\"dummy2\"").c_str());
     }
     SECTION("non-existing engine, no priorities") { // must fail
-        checkDaphneStatusCode(StatusCode::EXECUTION_ERROR, scriptReadMatrixEnginePath, "--fileio-ext",
+        checkDaphneStatusCode(StatusCode::EXECUTION_ERROR, false, scriptReadMatrixEnginePath, "--fileio-ext",
                               extDummy1Path.c_str(), "--fileio-ext", extDummy2Path.c_str(), "--args",
                               (nothingInDummyArg + ",engine=\"non-existing-engine\"").c_str());
     }
@@ -224,11 +224,11 @@ TEST_CASE("extension_io", TAG_EXTENSIBILITY) {
     }
     SECTION("engine dummy2, non-existing option") { // must fail
         checkDaphneStatusCode(
-            StatusCode::EXECUTION_ERROR, scriptReadMatrixEngine1OptPath, "--fileio-ext", extDummy2Path.c_str(),
+            StatusCode::EXECUTION_ERROR, false, scriptReadMatrixEngine1OptPath, "--fileio-ext", extDummy2Path.c_str(),
             "--args", (nothingInDummyArg + ",engine=\"dummy2\",opt1=\"non-existing-option\",val1=\"000\"").c_str());
     }
     SECTION("engine dummy1, non-existing option that exists in another extension") { // must fail
-        checkDaphneStatusCode(StatusCode::EXECUTION_ERROR, scriptReadMatrixEngine1OptPath, "--fileio-ext",
+        checkDaphneStatusCode(StatusCode::EXECUTION_ERROR, false, scriptReadMatrixEngine1OptPath, "--fileio-ext",
                               extDummy1Path.c_str(), "--fileio-ext", extDummy2Path.c_str(), "--args",
                               (nothingInDummyArg + ",engine=\"dummy1\",opt1=\"foo\",val1=\"def\"").c_str());
     }
