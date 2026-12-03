@@ -78,9 +78,8 @@ template <typename VT> struct Write<DenseMatrix<VT>> {
             } else
 #endif
             {
-                // Write the file meta data.
+                // Create the file meta data.
                 FileMetaData fmd(arg->getNumRows(), arg->getNumCols(), true, ValueTypeUtils::codeFor<VT>);
-                MetaDataParser::writeMetaData(filename, fmd);
 
                 // Key for looking up the writer.
                 PhyDataType dt = PhyDataType::DENSEMATRIX;
@@ -92,6 +91,9 @@ template <typename VT> struct Write<DenseMatrix<VT>> {
                 // Call the writer with its default options overridden by the given options.
                 IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
                 writer(arg, fmd, filename, mergedOpts, ctx);
+
+                // Write the file meta data.
+                MetaDataParser::writeMetaData(filename, fmd);
             }
         } catch (const std::exception &e) {
             throw std::runtime_error("error while writing file `" + std::string(filename) + "`: " + e.what());
@@ -106,7 +108,7 @@ template <typename VT> struct Write<DenseMatrix<VT>> {
 template <> struct Write<Frame> {
     static void apply(const Frame *arg, const char *filename, const Frame *opts, DCTX(ctx)) {
         try {
-            // Write the file meta data.
+            // Create the file meta data.
             std::vector<ValueTypeCode> vtcs;
             std::vector<std::string> labels;
             for (size_t i = 0; i < arg->getNumCols(); i++) {
@@ -114,7 +116,6 @@ template <> struct Write<Frame> {
                 labels.push_back(arg->getLabels()[i]);
             }
             FileMetaData fmd(arg->getNumRows(), arg->getNumCols(), false, vtcs, labels);
-            MetaDataParser::writeMetaData(filename, fmd);
 
             // Key for looking up the writer.
             std::string ext(std::filesystem::path(filename).extension());
@@ -127,6 +128,9 @@ template <> struct Write<Frame> {
             // Call the writer with its default options overridden by the given options.
             IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
             writer(arg, fmd, filename, mergedOpts, ctx);
+
+            // Write the file meta data.
+            MetaDataParser::writeMetaData(filename, fmd);
         } catch (const std::exception &e) {
             throw std::runtime_error("error while writing file `" + std::string(filename) + "`: " + e.what());
         }
@@ -140,9 +144,8 @@ template <> struct Write<Frame> {
 template <typename VT> struct Write<Matrix<VT>> {
     static void apply(const Matrix<VT> *arg, const char *filename, const Frame *opts, DCTX(ctx)) {
         try {
-            // Write the file meta data.
+            // Create the file meta data.
             FileMetaData fmd(arg->getNumRows(), arg->getNumCols(), true, ValueTypeUtils::codeFor<VT>);
-            MetaDataParser::writeMetaData(filename, fmd);
 
             // Key for looking up the writer.
             std::string ext(std::filesystem::path(filename).extension());
@@ -161,6 +164,9 @@ template <typename VT> struct Write<Matrix<VT>> {
             // Call the writer with its default options overridden by the given options.
             IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
             writer(arg, fmd, filename, mergedOpts, ctx);
+
+            // Write the file meta data.
+            MetaDataParser::writeMetaData(filename, fmd);
         } catch (const std::exception &e) {
             throw std::runtime_error("error while writing file `" + std::string(filename) + "`: " + e.what());
         }
