@@ -19,19 +19,18 @@
 
 #include <parser/metadata/MetaDataParser.h>
 #include <runtime/local/context/DaphneContext.h>
+#include <runtime/local/datastructures/CSRMatrix.h>
 #include <runtime/local/datastructures/DataObjectFactory.h>
 #include <runtime/local/datastructures/DenseMatrix.h>
 #include <runtime/local/datastructures/Frame.h>
-#include <runtime/local/io/File.h>
-#include <runtime/local/io/ReadCsv.h>
-#include <runtime/local/io/ReadDaphne.h>
-#include <runtime/local/io/ReadMM.h>
-#include <runtime/local/io/ReadParquet.h>
+#include <runtime/local/io/FileIOCatalog.h>
 #if USE_HDFS
 #include <runtime/local/io/HDFS/ReadHDFS.h>
 #endif
 
 #include <filesystem>
+#include <iostream>
+#include <stdexcept>
 #include <string>
 
 // ****************************************************************************
@@ -39,15 +38,15 @@
 // ****************************************************************************
 
 template <class DTRes> struct Read {
-    static void apply(DTRes *&res, const char *filename, DCTX(ctx)) = delete;
+    static void apply(DTRes *&res, const char *filename, const Frame *opts, DCTX(ctx)) = delete;
 };
 
 // ****************************************************************************
 // Convenience function
 // ****************************************************************************
 
-template <class DTRes> void read(DTRes *&res, const char *filename, DCTX(ctx)) {
-    Read<DTRes>::apply(res, filename, ctx);
+template <class DTRes> void read(DTRes *&res, const char *filename, const Frame *opts, DCTX(ctx)) {
+    Read<DTRes>::apply(res, filename, opts, ctx);
 }
 
 // ****************************************************************************
@@ -59,46 +58,39 @@ template <class DTRes> void read(DTRes *&res, const char *filename, DCTX(ctx)) {
 // ----------------------------------------------------------------------------
 
 template <typename VT> struct Read<DenseMatrix<VT>> {
-    static void apply(DenseMatrix<VT> *&res, const char *filename, DCTX(ctx)) {
-        FileMetaData fmd = MetaDataParser::readMetaData(filename);
-        std::string ext(std::filesystem::path(filename).extension());
+    static void apply(DenseMatrix<VT> *&res, const char *filename, const Frame *opts, DCTX(ctx)) {
+        try {
+            // Read the file meta data.
+            FileMetaData fmd = MetaDataParser::readMetaData(filename);
 
-        if (ext == ".csv") {
-            if (res == nullptr)
-                res = DataObjectFactory::create<DenseMatrix<VT>>(fmd.numRows, fmd.numCols, false);
-            readCsv(res, filename, fmd.numRows, fmd.numCols, ',');
-        } else if (ext == ".mtx") {
-            if constexpr (std::is_same<VT, std::string>::value)
-                throw std::runtime_error("reading string-valued MatrixMarket files is not supported (yet)");
-            else
-                readMM(res, filename);
-        } else if (ext == ".parquet") {
-            if constexpr (std::is_same<VT, std::string>::value)
-                throw std::runtime_error("reading string-valued Parquet files is not supported (yet)");
-            else {
-                if (res == nullptr)
-                    res = DataObjectFactory::create<DenseMatrix<VT>>(fmd.numRows, fmd.numCols, false);
-                readParquet(res, filename, fmd.numRows, fmd.numCols);
-            }
-        } else if (ext == ".dbdf") {
-            if constexpr (std::is_same<VT, std::string>::value)
-                throw std::runtime_error("reading string-valued DAPHNE binary format files is not supported (yet)");
-            else
-                readDaphne(res, filename);
-        }
+            std::string ext(std::filesystem::path(filename).extension());
+            // TODO Support HDFS through a file IO extension and remove this special case.
 #if USE_HDFS
-        else if (ext == ".hdfs") {
-            if constexpr (std::is_same<VT, std::string>::value)
-                throw std::runtime_error("reading string-valued HDFS files is not supported (yet)");
-            else {
-                if (res == nullptr)
-                    res = DataObjectFactory::create<DenseMatrix<VT>>(fmd.numRows, fmd.numCols, false);
-                readHDFS(res, filename, ctx);
-            }
-        }
+            if (ext == ".hdfs") {
+                if constexpr (std::is_same<VT, std::string>::value)
+                    throw std::runtime_error("reading string-valued HDFS files is not supported (yet)");
+                else {
+                    if (res == nullptr)
+                        res = DataObjectFactory::create<DenseMatrix<VT>>(fmd.numRows, fmd.numCols, false);
+                    readHDFS(res, filename, ctx);
+                }
+            } else
 #endif
-        else
-            throw std::runtime_error("file extension not supported: '" + ext + "'");
+            {
+                // Key for looking up the reader.
+                PhyDataType dt = PhyDataType::DENSEMATRIX;
+                std::string engine = FileIOCatalog::extractEngine(opts);
+
+                // Look up the reader.
+                auto reader = ctx->config.fileioCatalog.getReader(ext, dt, engine);
+
+                // Call the reader with its default options overridden by the given options.
+                IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
+                reader(&res, fmd, filename, mergedOpts, ctx);
+            }
+        } catch (const std::exception &e) {
+            throw std::runtime_error("error while reading file `" + std::string(filename) + "`: " + e.what());
+        }
     }
 };
 
@@ -107,30 +99,25 @@ template <typename VT> struct Read<DenseMatrix<VT>> {
 // ----------------------------------------------------------------------------
 
 template <typename VT> struct Read<CSRMatrix<VT>> {
-    static void apply(CSRMatrix<VT> *&res, const char *filename, DCTX(ctx)) {
-        FileMetaData fmd = MetaDataParser::readMetaData(filename);
-        std::string ext(std::filesystem::path(filename).extension());
+    static void apply(CSRMatrix<VT> *&res, const char *filename, const Frame *opts, DCTX(ctx)) {
+        try {
+            // Read the file meta data.
+            FileMetaData fmd = MetaDataParser::readMetaData(filename);
 
-        if (ext == ".csv") {
-            if (fmd.numNonZeros == -1)
-                throw std::runtime_error("currently reading of sparse matrices requires a number of "
-                                         "non zeros to be defined");
+            // Key for looking up the reader.
+            std::string ext(std::filesystem::path(filename).extension());
+            PhyDataType dt = PhyDataType::CSRMATRIX;
+            std::string engine = FileIOCatalog::extractEngine(opts);
 
-            if (res == nullptr)
-                res = DataObjectFactory::create<CSRMatrix<VT>>(fmd.numRows, fmd.numCols, fmd.numNonZeros, false);
+            // Look up the reader.
+            auto reader = ctx->config.fileioCatalog.getReader(ext, dt, engine);
 
-            // FIXME: ensure file is sorted, or set `sorted` argument correctly
-            readCsv(res, filename, fmd.numRows, fmd.numCols, ',', fmd.numNonZeros, true);
-        } else if (ext == ".mtx") {
-            readMM(res, filename);
-        } else if (ext == ".parquet") {
-            if (res == nullptr)
-                res = DataObjectFactory::create<CSRMatrix<VT>>(fmd.numRows, fmd.numCols, fmd.numNonZeros, false);
-            readParquet(res, filename, fmd.numRows, fmd.numCols, fmd.numNonZeros, false);
-        } else if (ext == ".dbdf")
-            readDaphne(res, filename);
-        else
-            throw std::runtime_error("file extension not supported: '" + ext + "'");
+            // Call the reader with its default options overridden by the given options.
+            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
+            reader(&res, fmd, filename, mergedOpts, ctx);
+        } catch (const std::exception &e) {
+            throw std::runtime_error("error while reading file `" + std::string(filename) + "`: " + e.what());
+        }
     }
 };
 
@@ -139,34 +126,25 @@ template <typename VT> struct Read<CSRMatrix<VT>> {
 // ----------------------------------------------------------------------------
 
 template <> struct Read<Frame> {
-    static void apply(Frame *&res, const char *filename, DCTX(ctx)) {
-        FileMetaData fmd = MetaDataParser::readMetaData(filename);
-        std::string ext(std::filesystem::path(filename).extension());
+    static void apply(Frame *&res, const char *filename, const Frame *opts, DCTX(ctx)) {
+        try {
+            // Read the file meta data.
+            FileMetaData fmd = MetaDataParser::readMetaData(filename);
 
-        if (ext == ".csv") {
-            ValueTypeCode *schema;
-            if (fmd.isSingleValueType) {
-                schema = new ValueTypeCode[fmd.numCols];
-                for (size_t i = 0; i < fmd.numCols; i++)
-                    schema[i] = fmd.schema[0];
-            } else
-                schema = fmd.schema.data();
+            // Key for looking up the reader.
+            std::string ext(std::filesystem::path(filename).extension());
+            PhyDataType dt = PhyDataType::FRAME;
+            std::string engine = FileIOCatalog::extractEngine(opts);
 
-            std::string *labels;
-            if (fmd.labels.empty())
-                labels = nullptr;
-            else
-                labels = fmd.labels.data();
+            // Look up the reader.
+            auto reader = ctx->config.fileioCatalog.getReader(ext, dt, engine);
 
-            if (res == nullptr)
-                res = DataObjectFactory::create<Frame>(fmd.numRows, fmd.numCols, schema, labels, false);
-
-            readCsv(res, filename, fmd.numRows, fmd.numCols, ',', schema);
-
-            if (fmd.isSingleValueType)
-                delete[] schema;
-        } else
-            throw std::runtime_error("file extension not supported: '" + ext + "'");
+            // Call the reader with its default options overridden by the given options.
+            IOOptions mergedOpts = FileIOCatalog::mergeOptions(ext, dt, engine, opts, ctx->config.fileioCatalog);
+            reader(&res, fmd, filename, mergedOpts, ctx);
+        } catch (const std::exception &e) {
+            throw std::runtime_error("error while reading file `" + std::string(filename) + "`: " + e.what());
+        }
     }
 };
 
