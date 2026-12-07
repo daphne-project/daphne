@@ -115,6 +115,37 @@ func.func @fill_constant_types() {
 // CHECK-NEXT: return
 // CHECK-NEXT: }
 
+func.func @rearrange_distinct(%known: !daphne.Matrix<2x3xsi64:numDistinct[4]>,
+                            %empty: !daphne.Matrix<0x3xsi64:numDistinct[0]>,
+                            %unknown: !daphne.Matrix<2x3xsi64>) {
+  %zero = "daphne.constant"() <{value = 0 : index}> : () -> index
+  %one = "daphne.constant"() <{value = 1 : index}> : () -> index
+  %six = "daphne.constant"() <{value = 6 : index}> : () -> index
+
+  %t = "daphne.transpose"(%known) : (!daphne.Matrix<2x3xsi64:numDistinct[4]>) -> !daphne.Matrix<?x?xsi64>
+  %r = "daphne.reshape"(%t, %six, %one) : (!daphne.Matrix<?x?xsi64>, index, index) -> !daphne.Matrix<?x?xsi64>
+  %v = "daphne.reverse"(%r) : (!daphne.Matrix<?x?xsi64>) -> !daphne.Matrix<?x?xsi64>
+
+  %te = "daphne.transpose"(%empty) : (!daphne.Matrix<0x3xsi64:numDistinct[0]>) -> !daphne.Matrix<?x?xsi64>
+  %re = "daphne.reshape"(%te, %zero, %one) : (!daphne.Matrix<?x?xsi64>, index, index) -> !daphne.Matrix<?x?xsi64>
+  %ve = "daphne.reverse"(%re) : (!daphne.Matrix<?x?xsi64>) -> !daphne.Matrix<?x?xsi64>
+
+  %tu = "daphne.transpose"(%unknown) : (!daphne.Matrix<2x3xsi64>) -> !daphne.Matrix<?x?xsi64>
+  %ru = "daphne.reshape"(%tu, %six, %one) : (!daphne.Matrix<?x?xsi64>, index, index) -> !daphne.Matrix<?x?xsi64>
+  %vu = "daphne.reverse"(%ru) : (!daphne.Matrix<?x?xsi64>) -> !daphne.Matrix<?x?xsi64>
+  return
+}
+// CHECK-LABEL: func.func @rearrange_distinct(
+// CHECK: "daphne.transpose"{{.*}} -> !daphne.Matrix<3x2xsi64{{[^>]*}}:numDistinct[4]{{[^>]*}}>
+// CHECK-NEXT: "daphne.reshape"{{.*}} -> !daphne.Matrix<6x1xsi64{{[^>]*}}:numDistinct[4]{{[^>]*}}>
+// CHECK-NEXT: "daphne.reverse"{{.*}} -> !daphne.Matrix<6x1xsi64{{[^>]*}}:numDistinct[4]{{[^>]*}}>
+// CHECK-NEXT: "daphne.transpose"{{.*}} -> !daphne.Matrix<3x0xsi64{{[^>]*}}:numDistinct[0]{{[^>]*}}>
+// CHECK-NEXT: "daphne.reshape"{{.*}} -> !daphne.Matrix<0x1xsi64{{[^>]*}}:numDistinct[0]{{[^>]*}}>
+// CHECK-NEXT: "daphne.reverse"{{.*}} -> !daphne.Matrix<0x1xsi64{{[^>]*}}:numDistinct[0]{{[^>]*}}>
+// CHECK-NEXT: "daphne.transpose"{{.*}} -> !daphne.Matrix<3x2xsi64>
+// CHECK-NEXT: "daphne.reshape"{{.*}} -> !daphne.Matrix<6x1xsi64>
+// CHECK-NEXT: "daphne.reverse"{{.*}} -> !daphne.Matrix<6x1xsi64>
+
 //--- transfer.mlir
 func.func @transfer_count() {
   %0 = "daphne.constant"() <{value = 1.0 : f64}> : () -> f64
