@@ -560,18 +560,30 @@ std::vector<std::pair<ssize_t, ssize_t>> daphne::EigenOp::inferShape() {
     return {{shape.first, 1}, {shape.first, shape.first}};
 }
 
-std::vector<std::pair<ssize_t, ssize_t>> daphne::RecodeOp::inferShape() {
-    // Intuition:
-    // - The (data) result has the same shape as the argument.
-    // - The (dict) result has an unknown number of rows and one column.
+static bool comesFromMatrixLiteral(Value value) {
+    while (Operation *op = value.getDefiningOp()) {
+        if (isa<daphne::MatrixConstantOp>(op))
+            return true;
+        if (!isa<daphne::TransposeOp, daphne::ReshapeOp, daphne::ReverseOp>(op))
+            return false;
+        value = op->getOperand(0);
+    }
+    return false;
+}
 
+std::vector<std::pair<ssize_t, ssize_t>> daphne::RecodeOp::inferShape() {
     Type argTy = getArg().getType();
 
     ssize_t resNumRows;
     ssize_t resNumCols;
+    ssize_t dictNumRows = -1;
     if (auto argMatTy = llvm::dyn_cast<daphne::MatrixType>(argTy)) {
         resNumRows = argMatTy.getNumRows();
         resNumCols = argMatTy.getNumCols();
+        // The dictionary has one row per distinct value. Use only counts from verified literal producers.
+        if (resNumCols == 1 && argMatTy.getElementType().isSignedInteger(64) && argMatTy.getNumDistinct() >= 0 &&
+            comesFromMatrixLiteral(getArg()))
+            dictNumRows = argMatTy.getNumDistinct();
     } else if (auto argFrmTy = llvm::dyn_cast<daphne::FrameType>(argTy)) {
         resNumRows = argFrmTy.getNumRows();
         resNumCols = argFrmTy.getNumCols();
@@ -582,13 +594,7 @@ std::vector<std::pair<ssize_t, ssize_t>> daphne::RecodeOp::inferShape() {
         throw ErrorHandler::compilerError(getLoc(), "InferShapeOpInterface (daphne::RecodeOp::inferShape)",
                                           "the argument to recode has an invalid type");
 
-    // TODO We could infer (or estimate) the number of rows of the dictionary
-    // result if we knew the number of distinct values in the argument (or could
-    // estimate it).
-    const ssize_t dictNumRows = -1;
-    const ssize_t dictNumCols = 1;
-
-    return {{resNumRows, resNumCols}, {dictNumRows, dictNumCols}};
+    return {{resNumRows, resNumCols}, {dictNumRows, 1}};
 }
 
 // ****************************************************************************

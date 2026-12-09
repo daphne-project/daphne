@@ -1,0 +1,55 @@
+// RUN: daphne --explain property_inference %s > %t.out 2> %t.ir
+// RUN: FileCheck %s --check-prefix=IR < %t.ir
+// RUN: FileCheck %s --check-prefix=OUT --match-full-lines < %t.out
+
+X = [2, 2, 5, 5];
+codes, dict = recode(X, false);
+print(dict);
+
+// IR: "daphne.matrixConstant"{{.*}} -> !daphne.Matrix<4x1xsi64{{[^>]*}}:numDistinct[2]{{[^>]*}}>
+// IR: "daphne.reshape"{{.*}} -> !daphne.Matrix<4x1xsi64{{[^>]*}}:numDistinct[2]{{[^>]*}}>
+// IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<4x1xsi64{{[^>]*}}>, !daphne.Matrix<2x1xsi64{{[^>]*}}>)
+// OUT: DenseMatrix(2x1, int64_t)
+// OUT-NEXT: 2
+// OUT-NEXT: 5
+
+// These adjacent integers would compare equal if the scan converted them to f64.
+Y = reverse(transpose([0, 0, 9007199254740992, 9007199254740993](1, 4)));
+codes, dict = recode(Y, false);
+print(dict);
+codes, dict = recode(Y, true);
+print(dict);
+
+// IR: "daphne.matrixConstant"{{.*}} -> !daphne.Matrix<4x1xsi64{{[^>]*}}:numDistinct[3]{{[^>]*}}>
+// IR: "daphne.reshape"{{.*}} -> !daphne.Matrix<1x4xsi64{{[^>]*}}:numDistinct[3]{{[^>]*}}>
+// IR: "daphne.transpose"{{.*}} -> !daphne.Matrix<4x1xsi64{{[^>]*}}:numDistinct[3]{{[^>]*}}>
+// IR: "daphne.reverse"{{.*}} -> !daphne.Matrix<4x1xsi64{{[^>]*}}:numDistinct[3]{{[^>]*}}>
+// IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<4x1xsi64{{[^>]*}}>, !daphne.Matrix<3x1xsi64{{[^>]*}}>)
+// IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<4x1xsi64{{[^>]*}}>, !daphne.Matrix<3x1xsi64{{[^>]*}}>)
+// OUT-NEXT: DenseMatrix(3x1, int64_t)
+// OUT-NEXT: 9007199254740993
+// OUT-NEXT: 9007199254740992
+// OUT-NEXT: 0
+// OUT-NEXT: DenseMatrix(3x1, int64_t)
+// OUT-NEXT: 0
+// OUT-NEXT: 9007199254740992
+// OUT-NEXT: 9007199254740993
+
+// The count is known, but the producer at the start of the chain is a fill.
+Z = reverse(fill(7, 4, 1));
+codes, dict = recode(Z, false);
+print(dict);
+
+// IR: "daphne.reverse"{{.*}} -> !daphne.Matrix<4x1xsi64{{[^>]*}}:numDistinct[1]{{[^>]*}}>
+// IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<4x1xsi64{{[^>]*}}>, !daphne.Matrix<?x1xsi64{{[^>]*}}>)
+// OUT-NEXT: DenseMatrix(1x1, int64_t)
+// OUT-NEXT: 7
+
+codes, dict = recode([1.5, 1.5], false);
+print(dict);
+
+// IR: "daphne.matrixConstant"{{.*}} -> !daphne.Matrix<2x1xf64
+// IR-NOT: :numDistinct[
+// IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<2x1xsi64{{[^>]*}}>, !daphne.Matrix<?x1xf64{{[^>]*}}>)
+// OUT-NEXT: DenseMatrix(1x1, double)
+// OUT-NEXT: 1.5
