@@ -1636,10 +1636,10 @@ debug information.</p>
 <h4 id="testing">Testing</h4>
 <p>To test the generated code, there currently are two different approaches.</p>
 <p>Script-level tests can be found under <code>test/api/cli/codegen/</code> and are part of the
-existing Catch2 test-suite with the its own tag, <code>TAG_CODEGEN</code>.</p>
+existing Catch2 test-suite with its own tag, <code>TAG_CODEGEN</code>.</p>
 <p>Additionally, there are tests that check the generated IR by running the
-<code>llvm-lit</code>, <code>daphne-opt</code>, and <code>FileCheck</code> utilities. These tests reside under
-<code>test/compiler/lowering/</code>. They are <code>.mlir</code> files containing the input IR of a
+<code>llvm-lit</code>, <code>daphne-opt</code>, and <a href="https://llvm.org/docs/CommandGuide/FileCheck.html"><code>FileCheck</code></a> utilities. These tests reside under
+<code>test/codegen/</code>. They are <code>.mlir</code> files containing the input IR of a
 certain pass, or pass pipeline, and the <code>llvm-lit</code> directive at the top of the
 file (<code>RUN:</code>). In that line we specify how <code>llvm-lit</code> executes the test, e.g.,
 <code>// RUN: daphne-opt --lower-ew %s | FileCheck %s</code>, means that <code>daphne-opt</code> is
@@ -1648,7 +1648,7 @@ that, in addition to the file itself, is piped to <code>FileCheck</code>. <code>
 the comments in the <code>.mlir</code> file to check for certain conditions, e.g., <code>//
 CHECK-NOT: daphne.ewAdd</code> looks through the IR and fails if <code>daphne.ewAdd</code> can be
 found. These <code>llvm-lit</code> tests are all run by the <code>codegen</code> testcase in
-<code>test/codegen/Codegen.cpp</code>.</p>
+<code>test/codegen/CodegenTest.cpp</code>.</p>
 <p>All codegen tests can be executed by running <code>./test.sh [codegen]</code>.</p>
 
 
