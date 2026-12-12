@@ -93,6 +93,7 @@ void ValueTypeUtils::printValue(std::ostream &os, ValueTypeCode type, const void
                                  std::to_string(static_cast<int>(type)));
     }
 }
+
 template <> const ValueTypeCode ValueTypeUtils::codeFor<int8_t> = ValueTypeCode::SI8;
 template <> const ValueTypeCode ValueTypeUtils::codeFor<int32_t> = ValueTypeCode::SI32;
 template <> const ValueTypeCode ValueTypeUtils::codeFor<int64_t> = ValueTypeCode::SI64;
