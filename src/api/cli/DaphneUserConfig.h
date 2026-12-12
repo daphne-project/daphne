@@ -22,6 +22,7 @@
 #include <runtime/local/vectorized/LoadPartitioningDefs.h>
 #include <util/DaphneLogger.h>
 #include <util/LogConfig.h>
+#include <util/MulShift.h>
 class DaphneLogger;
 
 #ifdef __APPLE__
@@ -92,6 +93,7 @@ struct DaphneUserConfig {
     bool enable_property_insert = false;
     std::string properties_file_path = "properties.json";
     bool enable_statistics = false;
+    std::string statistics_file = "";
 
     bool force_cuda = false;
 
@@ -99,6 +101,7 @@ struct DaphneUserConfig {
     QueueTypeOption queueSetupScheme = QueueTypeOption::CENTRALIZED;
     VictimSelectionLogic victimSelection = VictimSelectionLogic::SEQPRI;
     ALLOCATION_TYPE distributedBackEndSetup = ALLOCATION_TYPE::DIST_MPI; // default value
+    HashFnVariants hashFnVariant = HashFnVariants::MULSHIFT;
     size_t max_distributed_serialization_chunk_size =
         std::numeric_limits<int>::max() - 1024; // 2GB (-1KB to make up for gRPC headers etc.) - which is the
                                                 // maximum size allowed by gRPC / MPI. TODO: Investigate what

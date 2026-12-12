@@ -374,6 +374,18 @@ std::vector<Type> daphne::GroupOp::inferTypes() {
     return {daphne::FrameType::get(ctx, newColumnTypes)};
 }
 
+std::vector<Type> daphne::ColBuildSemiOp::inferTypes() {
+    MLIRContext *ctx = getContext();
+    Builder builder(ctx);
+    return {daphne::ColumnType::get(ctx, builder.getIndexType()), daphne::ColumnType::get(ctx, builder.getIndexType())};
+}
+
+std::vector<Type> daphne::ColProbeSemiOp::inferTypes() {
+    MLIRContext *ctx = getContext();
+    Builder builder(ctx);
+    return {daphne::ColumnType::get(ctx, builder.getIndexType()), daphne::ColumnType::get(ctx, builder.getIndexType())};
+}
+
 std::vector<Type> daphne::ColJoinOp::inferTypes() {
     MLIRContext *ctx = getContext();
     Builder builder(ctx);
