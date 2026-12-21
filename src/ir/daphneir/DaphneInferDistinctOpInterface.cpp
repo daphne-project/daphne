@@ -15,21 +15,80 @@
  */
 
 #include <compiler/utils/CompilerUtils.h>
-#include <iostream>
 #include <ir/daphneir/Daphne.h>
+#include <runtime/local/datastructures/DenseMatrix.h>
+
+#include <cstdint>
+#include <unordered_set>
+#include <vector>
 
 namespace mlir::daphne {
 #include <ir/daphneir/DaphneInferDistinctOpInterface.cpp.inc>
 }
 
-#include <vector>
-
 using namespace mlir;
 using namespace mlir::OpTrait;
+
+static std::vector<ssize_t> distinctFromArg(Value arg) {
+    if (auto matrix = dyn_cast<daphne::MatrixType>(arg.getType()))
+        return {matrix.getNumDistinct()};
+    return {-1};
+}
 
 // ****************************************************************************
 // Inference interface implementations
 // ****************************************************************************
+
+std::vector<ssize_t> daphne::TransposeOp::inferDistinct() { return distinctFromArg(getArg()); }
+
+std::vector<ssize_t> daphne::ReshapeOp::inferDistinct() { return distinctFromArg(getArg()); }
+
+std::vector<ssize_t> daphne::ReverseOp::inferDistinct() { return distinctFromArg(getArg()); }
+
+template <typename VT> static ssize_t countDistinctValues(uint64_t addr) {
+    const auto *matrix = reinterpret_cast<const DenseMatrix<VT> *>(addr);
+    const size_t numRows = matrix->getNumRows();
+    const size_t numCols = matrix->getNumCols();
+    if (numRows == 0 || numCols == 0)
+        return 0;
+
+    const VT *values = matrix->getValues();
+    const size_t rowSkip = matrix->getRowSkip();
+    std::unordered_set<VT> distinct;
+    for (size_t r = 0; r < numRows; ++r)
+        for (size_t c = 0; c < numCols; ++c)
+            distinct.insert(values[r * rowSkip + c]);
+
+    return static_cast<ssize_t>(distinct.size());
+}
+
+std::vector<ssize_t> daphne::MatrixConstantOp::inferDistinct() {
+    auto matrixType = dyn_cast<MatrixType>(getRes().getType());
+    if (!matrixType)
+        return {-1};
+
+    auto [knownAddr, addr] = CompilerUtils::isConstant<uint64_t>(getMatrixAddr());
+    if (!knownAddr || addr == 0)
+        return {-1};
+
+    Type elementType = matrixType.getElementType();
+    if (elementType.isSignedInteger(64))
+        return {countDistinctValues<int64_t>(addr)};
+    if (elementType.isSignedInteger(32))
+        return {countDistinctValues<int32_t>(addr)};
+    if (elementType.isSignedInteger(8))
+        return {countDistinctValues<int8_t>(addr)};
+    if (elementType.isUnsignedInteger(64))
+        return {countDistinctValues<uint64_t>(addr)};
+    if (elementType.isUnsignedInteger(32))
+        return {countDistinctValues<uint32_t>(addr)};
+    if (elementType.isUnsignedInteger(8))
+        return {countDistinctValues<uint8_t>(addr)};
+    if (elementType.isSignlessInteger(1))
+        return {countDistinctValues<bool>(addr)};
+
+    return {-1};
+}
 
 std::vector<ssize_t> daphne::FillOp::inferDistinct() {
     auto matrix = dyn_cast<MatrixType>(getRes().getType());
