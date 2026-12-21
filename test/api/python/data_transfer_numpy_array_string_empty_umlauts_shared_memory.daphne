@@ -1,0 +1,3 @@
+m1 = reshape(["", "grün", "", "Größe", "Äpfel", ""], 6, 1);
+
+print(m1);

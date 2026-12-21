@@ -171,13 +171,22 @@ class DaphneContext(object):
                 vtc = UI32
             elif d_type == np.uint64:
                 vtc = UI64
-            elif mat.dtype.kind in {'U', 'S', 'O'}:
-                raise RuntimeError("transfering a numpy array of strings to DAPHNE via shared memory is not supported yet")
+            elif mat.dtype.kind == 'U':
+                # numpy 'U' is UTF-32 with a fixed width: DAPHNE reads this buffer directly.
+                mat = np.ascontiguousarray(mat)
+                address = mat.ctypes.data
+                width = mat.dtype.itemsize // 4  # characters per element
+                vtc = STR
+            elif mat.dtype.kind in {'S', 'O'}:
+                raise RuntimeError("transfering a numpy array of strings to DAPHNE via shared memory is not supported yet for dtype 'S' or 'O'")
             else:
                 # TODO Raise an error here?
                 print("unsupported numpy dtype")
 
-            res = Matrix(self, 'receiveFromNumpy', [address, rows, cols, vtc], local_data=mat)
+            if vtc == STR:
+                res = Matrix(self, 'receiveFromNumpy', [address, rows, cols, vtc, width], local_data=mat)
+            else:
+                res = Matrix(self, 'receiveFromNumpy', [address, rows, cols, vtc], local_data=mat)
         else:
             # Data transfer via a file.
             data_path_param = "\"" + TMP_PATH + "/{file_name}.csv\""

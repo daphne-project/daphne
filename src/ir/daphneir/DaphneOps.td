@@ -1759,7 +1759,8 @@ def Daphne_WriteOp : Daphne_Op<"write"> {
 }
 
 def Daphne_ReceiveFromNumpyOp: Daphne_Op<"receiveFromNumpy">{
-    let arguments = (ins UI64: $address, SI64:$rows, SI64:$cols);
+    // width: characters per element for string matrices (fixed-width UTF-32), 0 for numeric types.
+    let arguments = (ins UI64: $address, SI64:$rows, SI64:$cols, SI64:$width);
     let results = (outs MatrixOrU:$res);
 }
 
