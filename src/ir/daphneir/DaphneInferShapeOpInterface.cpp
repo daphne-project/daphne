@@ -560,13 +560,19 @@ std::vector<std::pair<ssize_t, ssize_t>> daphne::EigenOp::inferShape() {
     return {{shape.first, 1}, {shape.first, shape.first}};
 }
 
-static bool comesFromMatrixLiteral(Value value) {
+static bool comesFromLiteralOrFill(Value value) {
     while (Operation *op = value.getDefiningOp()) {
-        if (isa<daphne::MatrixConstantOp>(op))
+        if (isa<daphne::MatrixConstantOp, daphne::FillOp>(op))
             return true;
-        if (!isa<daphne::TransposeOp, daphne::ReshapeOp, daphne::ReverseOp>(op))
+
+        if (auto transpose = dyn_cast<daphne::TransposeOp>(op))
+            value = transpose.getArg();
+        else if (auto reshape = dyn_cast<daphne::ReshapeOp>(op))
+            value = reshape.getArg();
+        else if (auto reverse = dyn_cast<daphne::ReverseOp>(op))
+            value = reverse.getArg();
+        else
             return false;
-        value = op->getOperand(0);
     }
     return false;
 }
@@ -580,9 +586,8 @@ std::vector<std::pair<ssize_t, ssize_t>> daphne::RecodeOp::inferShape() {
     if (auto argMatTy = llvm::dyn_cast<daphne::MatrixType>(argTy)) {
         resNumRows = argMatTy.getNumRows();
         resNumCols = argMatTy.getNumCols();
-        // The dictionary has one row per distinct value. Use only counts from verified literal producers.
-        if (resNumCols == 1 && argMatTy.getElementType().isSignedInteger(64) && argMatTy.getNumDistinct() >= 0 &&
-            comesFromMatrixLiteral(getArg()))
+        // Use counts from literals and fills while seq can report incorrect counts.
+        if (resNumCols == 1 && argMatTy.getNumDistinct() >= 0 && comesFromLiteralOrFill(getArg()))
             dictNumRows = argMatTy.getNumDistinct();
     } else if (auto argFrmTy = llvm::dyn_cast<daphne::FrameType>(argTy)) {
         resNumRows = argFrmTy.getNumRows();

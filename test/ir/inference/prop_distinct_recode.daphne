@@ -35,15 +35,23 @@ print(dict);
 // OUT-NEXT: 9007199254740992
 // OUT-NEXT: 9007199254740993
 
-// The count is known, but the producer at the start of the chain is a fill.
+// The count from fill determines the dictionary size after reverse.
 Z = reverse(fill(7, 4, 1));
 codes, dict = recode(Z, false);
 print(dict);
 
 // IR: "daphne.reverse"{{.*}} -> !daphne.Matrix<4x1xsi64{{[^>]*}}:numDistinct[1]{{[^>]*}}>
-// IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<4x1xsi64{{[^>]*}}>, !daphne.Matrix<?x1xsi64{{[^>]*}}>)
+// IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<4x1xsi64{{[^>]*}}>, !daphne.Matrix<1x1xsi64{{[^>]*}}>)
 // OUT-NEXT: DenseMatrix(1x1, int64_t)
 // OUT-NEXT: 7
+
+codes, dict = recode(fill(1.5, 4, 1), false);
+print(dict);
+
+// IR: "daphne.fill"{{.*}} -> !daphne.Matrix<4x1xf64{{[^>]*}}:numDistinct[1]{{[^>]*}}>
+// IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<4x1xsi64{{[^>]*}}>, !daphne.Matrix<1x1xf64{{[^>]*}}>)
+// OUT-NEXT: DenseMatrix(1x1, double)
+// OUT-NEXT: 1.5
 
 codes, dict = recode([1.5, 1.5], false);
 print(dict);
@@ -53,3 +61,11 @@ print(dict);
 // IR: "daphne.recode"{{.*}} -> (!daphne.Matrix<2x1xsi64{{[^>]*}}>, !daphne.Matrix<?x1xf64{{[^>]*}}>)
 // OUT-NEXT: DenseMatrix(1x1, double)
 // OUT-NEXT: 1.5
+
+print([0u, 0u, 5u]);
+
+// IR: "daphne.matrixConstant"{{.*}} -> !daphne.Matrix<3x1xui64{{[^>]*}}:numDistinct[2]{{[^>]*}}>
+// OUT-NEXT: DenseMatrix(3x1, uint64_t)
+// OUT-NEXT: 0
+// OUT-NEXT: 0
+// OUT-NEXT: 5

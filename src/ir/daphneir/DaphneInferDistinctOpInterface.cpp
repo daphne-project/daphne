@@ -45,29 +45,49 @@ std::vector<ssize_t> daphne::ReshapeOp::inferDistinct() { return distinctFromArg
 
 std::vector<ssize_t> daphne::ReverseOp::inferDistinct() { return distinctFromArg(getArg()); }
 
+template <typename VT> static ssize_t countDistinctValues(uint64_t addr) {
+    const auto *matrix = reinterpret_cast<const DenseMatrix<VT> *>(addr);
+    const size_t numRows = matrix->getNumRows();
+    const size_t numCols = matrix->getNumCols();
+    if (numRows == 0 || numCols == 0)
+        return 0;
+
+    const VT *values = matrix->getValues();
+    const size_t rowSkip = matrix->getRowSkip();
+    std::unordered_set<VT> distinct;
+    for (size_t r = 0; r < numRows; ++r)
+        for (size_t c = 0; c < numCols; ++c)
+            distinct.insert(values[r * rowSkip + c]);
+
+    return static_cast<ssize_t>(distinct.size());
+}
+
 std::vector<ssize_t> daphne::MatrixConstantOp::inferDistinct() {
     auto matrixType = dyn_cast<MatrixType>(getRes().getType());
-    if (!matrixType || !matrixType.getElementType().isSignedInteger(64))
+    if (!matrixType)
         return {-1};
 
     auto [knownAddr, addr] = CompilerUtils::isConstant<uint64_t>(getMatrixAddr());
     if (!knownAddr || addr == 0)
         return {-1};
 
-    const auto *matrix = reinterpret_cast<const DenseMatrix<int64_t> *>(addr);
-    const size_t numRows = matrix->getNumRows();
-    const size_t numCols = matrix->getNumCols();
-    if (numRows == 0 || numCols == 0)
-        return {0};
+    Type elementType = matrixType.getElementType();
+    if (elementType.isSignedInteger(64))
+        return {countDistinctValues<int64_t>(addr)};
+    if (elementType.isSignedInteger(32))
+        return {countDistinctValues<int32_t>(addr)};
+    if (elementType.isSignedInteger(8))
+        return {countDistinctValues<int8_t>(addr)};
+    if (elementType.isUnsignedInteger(64))
+        return {countDistinctValues<uint64_t>(addr)};
+    if (elementType.isUnsignedInteger(32))
+        return {countDistinctValues<uint32_t>(addr)};
+    if (elementType.isUnsignedInteger(8))
+        return {countDistinctValues<uint8_t>(addr)};
+    if (elementType.isSignlessInteger(1))
+        return {countDistinctValues<bool>(addr)};
 
-    const int64_t *values = matrix->getValues();
-    const size_t rowSkip = matrix->getRowSkip();
-    std::unordered_set<int64_t> distinct;
-    for (size_t r = 0; r < numRows; ++r)
-        for (size_t c = 0; c < numCols; ++c)
-            distinct.insert(values[r * rowSkip + c]);
-
-    return {static_cast<ssize_t>(distinct.size())};
+    return {-1};
 }
 
 std::vector<ssize_t> daphne::FillOp::inferDistinct() {
