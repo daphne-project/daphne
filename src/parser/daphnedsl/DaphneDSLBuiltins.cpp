@@ -90,7 +90,7 @@ const std::unordered_map<std::string, BuiltinParamInfo> &builtinParamInfos() {
         {"write", {{"arg", "filename"}, 2}},
         {"readMatrix", {{"filename"}, 1}},
         {"readFrame", {{"filename"}, 1}},
-        {"receiveFromNumpy", {{"address", "rows", "cols", "valueType"}, 4}},
+        {"receiveFromNumpy", {{"address", "rows", "cols", "valueType", "width"}, 4}},
         {"stop", {{"message"}, 0}},
         {"startProfiling", {{"region"}, 1}},
         {"stopProfiling", {{"region"}, 1}},
@@ -1299,12 +1299,20 @@ antlrcpp::Any DaphneDSLBuiltins::build(mlir::Location loc, const std::string &fu
         return builder.create<WriteOp>(loc, arg, filename).getOperation();
     }
     if (func == "receiveFromNumpy") {
-        checkNumArgsExact(loc, func, numArgs, 4);
+        checkNumArgsBetween(loc, func, numArgs, 4, 5);
 
         mlir::Value address = utils.castUI64If(args[0]);
         mlir::Value rows = args[1];
         mlir::Value cols = args[2];
         mlir::Value valueType = args[3];
+
+        // Width (characters per element) is only given for strings (5th argument).
+        // Numeric types have no width, so we pass 0; their kernels ignore it.
+        mlir::Value width;
+        if (numArgs == 5)
+            width = utils.castSI64If(args[4]);
+        else
+            width = builder.create<ConstantOp>(loc, int64_t(0));
 
         int64_t valueTypeCode = CompilerUtils::constantOrThrow<int64_t>(
             valueType, "the value type code in ReceiveFromNumpyOp must be a constant");
@@ -1328,11 +1336,16 @@ antlrcpp::Any DaphneDSLBuiltins::build(mlir::Location loc, const std::string &fu
             vt = builder.getIntegerType(32, false);
         else if (valueTypeCode == (int64_t)ValueTypeCode::UI64)
             vt = builder.getIntegerType(64, false);
-        else
+        else if (valueTypeCode == (int64_t)ValueTypeCode::STR) {
+            // Strings need the width to know where each element ends.
+            if (numArgs != 5)
+                throw ErrorHandler::compilerError(loc, "DSLBuiltins", "receiveFromNumpy with strings needs a width");
+            vt = StringType::get(builder.getContext());
+        } else
             throw ErrorHandler::compilerError(loc, "DSLBuiltins", "invalid value type code");
 
         return static_cast<mlir::Value>(
-            builder.create<ReceiveFromNumpyOp>(loc, utils.matrixOf(vt), address, rows, cols));
+            builder.create<ReceiveFromNumpyOp>(loc, utils.matrixOf(vt), address, rows, cols, width));
     }
     if (func == "saveDaphneLibResult") {
         checkNumArgsExact(loc, func, numArgs, 1);

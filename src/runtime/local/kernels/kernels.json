@@ -4386,6 +4386,10 @@
                 {
                     "type": "int64_t",
                     "name": "cols"
+                },
+                {
+                    "type": "int64_t",
+                    "name": "width"
                 }
             ]
         },
@@ -4397,7 +4401,8 @@
             [["DenseMatrix", "int8_t"]],
             [["DenseMatrix", "uint64_t"]],
             [["DenseMatrix", "uint32_t"]],
-            [["DenseMatrix", "uint8_t"]]
+            [["DenseMatrix", "uint8_t"]],
+            [["DenseMatrix", "std::string"]]
         ]
     },
     {
