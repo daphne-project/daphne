@@ -24,14 +24,17 @@ include "mlir/IR/OpBase.td"
 // interface instead.
 
 // The values of the result are a subset of the values of the first argument
-// (e.g., transposing, reshaping, slicing, filtering, min/max aggregation), so
-// the result inherits the value bounds of the first argument.
+// (e.g., transposing, reshaping, slicing, filtering), so the result
+// inherits the value bounds of the first argument.
 def BoundsFromArg : NativeOpTrait<"BoundsFromArg">;
 
 // All values of the result are in [0, 1] (e.g., comparisons, logical ops).
 def BoundsZeroOne : NativeOpTrait<"BoundsZeroOne">;
 
-// All values of the result are in [-1, 1] (e.g., sign, sine, cosine).
+// All values of the result are in [-1, 1] (e.g., sign, tanh). This assumes that
+// the argument does not contain NaN, for which these operations return NaN.
+// Operations that return NaN for other inputs, too (e.g., sine and cosine for
+// infinity), must not use this trait.
 def BoundsMinusOneOne : NativeOpTrait<"BoundsMinusOneOne">;
 
 #endif // SRC_IR_DAPHNEIR_DAPHNEINFERBOUNDSTRAITS_TD
