@@ -23,11 +23,30 @@ namespace mlir::daphne {
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
 using namespace mlir;
 using namespace mlir::OpTrait;
+
+// ****************************************************************************
+// Utilities
+// ****************************************************************************
+
+using BoundsPair = std::pair<std::optional<double>, std::optional<double>>;
+
+static BoundsPair unknownBounds() { return {std::nullopt, std::nullopt}; }
+
+/**
+ * @brief Returns the bounds stored in the type of the given value, or unknown
+ * bounds if the value is not a matrix.
+ */
+static BoundsPair getBoundsOrUnknownFromType(Value v) {
+    if (auto mt = llvm::dyn_cast<daphne::MatrixType>(v.getType()))
+        return {mt.getLowerBound(), mt.getUpperBound()};
+    return unknownBounds();
+}
 
 // ****************************************************************************
 // Inference interface implementations
@@ -133,6 +152,141 @@ std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::EwN
     return {{0.0, 1.0}};
 }
 
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::SeqOp::inferBounds() {
+    // Only integer sequences are supported for now: for floating-point
+    // sequences, the last generated value may exceed `to` by a small rounding
+    // error (see the seq-kernel), so `to` would not be a sound upper bound.
+    // All three arguments must be si64, since they are extracted as int64_t.
+    if (!getFrom().getType().isSignedInteger(64) || !getTo().getType().isSignedInteger(64) ||
+        !getInc().getType().isSignedInteger(64))
+        return {unknownBounds()};
+    auto from = CompilerUtils::isConstant<int64_t>(getFrom());
+    auto to = CompilerUtils::isConstant<int64_t>(getTo());
+    auto inc = CompilerUtils::isConstant<int64_t>(getInc());
+    if (!from.first || !to.first || !inc.first || inc.second == 0)
+        return {unknownBounds()};
+    // TODO: Integers with a magnitude greater than 2^53 may not be exactly
+    // representable as a double, and the calculation of the last value may
+    // overflow for huge ranges. Address this once bounds are represented in a
+    // type that is consistent with the value type of the matrix.
+    if ((from.second < to.second && inc.second < 0) || (from.second > to.second && inc.second > 0))
+        // The result is empty, bounds are not defined.
+        return {unknownBounds()};
+    // The last generated value is the last step from `from` that does not pass `to`.
+    const int64_t last = from.second + ((to.second - from.second) / inc.second) * inc.second;
+    const double lo = static_cast<double>(std::min(from.second, last));
+    const double hi = static_cast<double>(std::max(from.second, last));
+    return {{lo, hi}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::SampleOp::inferBounds() {
+    // TODO: Support integer constants once the bounds representation is settled
+    // (the values are in [0, range - 1] for integer ranges).
+    // For floating-point ranges, values are drawn from [0, range) (see the
+    // sample-kernel).
+    auto range = CompilerUtils::isConstant<double>(getRange());
+    if (range.first && !std::isnan(range.second) && range.second > 0)
+        return {{0.0, range.second}};
+    return {unknownBounds()};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::RowAggIdxMinOp::inferBounds() {
+    auto mt = llvm::dyn_cast<daphne::MatrixType>(getArg().getType());
+    // If numCols is unknown (-1) or zero, there may be no valid position.
+    if (!mt || mt.getNumCols() <= 0)
+        return {unknownBounds()};
+    // The result contains column positions in [0, numCols - 1].
+    return {{0.0, static_cast<double>(mt.getNumCols() - 1)}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::RowAggIdxMaxOp::inferBounds() {
+    auto mt = llvm::dyn_cast<daphne::MatrixType>(getArg().getType());
+    // If numCols is unknown (-1) or zero, there may be no valid position.
+    if (!mt || mt.getNumCols() <= 0)
+        return {unknownBounds()};
+    // The result contains column positions in [0, numCols - 1].
+    return {{0.0, static_cast<double>(mt.getNumCols() - 1)}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::ColAggIdxMinOp::inferBounds() {
+    auto mt = llvm::dyn_cast<daphne::MatrixType>(getArg().getType());
+    // If numRows is unknown (-1) or zero, there may be no valid position.
+    if (!mt || mt.getNumRows() <= 0)
+        return {unknownBounds()};
+    // The result contains row positions in [0, numRows - 1].
+    return {{0.0, static_cast<double>(mt.getNumRows() - 1)}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::ColAggIdxMaxOp::inferBounds() {
+    auto mt = llvm::dyn_cast<daphne::MatrixType>(getArg().getType());
+    // If numRows is unknown (-1) or zero, there may be no valid position.
+    if (!mt || mt.getNumRows() <= 0)
+        return {unknownBounds()};
+    // The result contains row positions in [0, numRows - 1].
+    return {{0.0, static_cast<double>(mt.getNumRows() - 1)}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::RowAggMinOp::inferBounds() {
+    auto mt = llvm::dyn_cast<daphne::MatrixType>(getArg().getType());
+    // If numCols is unknown (-1) or zero, a row may contain no values, and the
+    // result may lie outside the input bounds (e.g., infinity).
+    if (!mt || mt.getNumCols() <= 0)
+        return {unknownBounds()};
+    // Each result value is one of the input values.
+    return {{mt.getLowerBound(), mt.getUpperBound()}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::RowAggMaxOp::inferBounds() {
+    auto mt = llvm::dyn_cast<daphne::MatrixType>(getArg().getType());
+    // If numCols is unknown (-1) or zero, a row may contain no values, and the
+    // result may lie outside the input bounds (e.g., infinity).
+    if (!mt || mt.getNumCols() <= 0)
+        return {unknownBounds()};
+    // Each result value is one of the input values.
+    return {{mt.getLowerBound(), mt.getUpperBound()}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::ColAggMinOp::inferBounds() {
+    auto mt = llvm::dyn_cast<daphne::MatrixType>(getArg().getType());
+    // If numRows is unknown (-1) or zero, a column may contain no values, and the
+    // result may lie outside the input bounds (e.g., infinity).
+    if (!mt || mt.getNumRows() <= 0)
+        return {unknownBounds()};
+    // Each result value is one of the input values.
+    return {{mt.getLowerBound(), mt.getUpperBound()}};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::ColAggMaxOp::inferBounds() {
+    auto mt = llvm::dyn_cast<daphne::MatrixType>(getArg().getType());
+    // If numRows is unknown (-1) or zero, a column may contain no values, and the
+    // result may lie outside the input bounds (e.g., infinity).
+    if (!mt || mt.getNumRows() <= 0)
+        return {unknownBounds()};
+    // Each result value is one of the input values.
+    return {{mt.getLowerBound(), mt.getUpperBound()}};
+}
+
+/**
+ * @brief Bounds of the result of sine/cosine.
+ *
+ * The result is in [-1, 1] for finite inputs, but NaN for infinite inputs.
+ * Thus, the bounds are known only if the input bounds are known to be finite.
+ */
+static BoundsPair sinCosBounds(Value arg) {
+    auto [lower, upper] = getBoundsOrUnknownFromType(arg);
+    if (lower && upper && std::isfinite(*lower) && std::isfinite(*upper))
+        return {-1.0, 1.0};
+    return unknownBounds();
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::EwSinOp::inferBounds() {
+    return {sinCosBounds(getArg())};
+}
+
+std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::EwCosOp::inferBounds() {
+    return {sinCosBounds(getArg())};
+}
+
 // ****************************************************************************
 // Inference function
 // ****************************************************************************
@@ -141,7 +295,17 @@ std::vector<std::pair<std::optional<double>, std::optional<double>>> daphne::try
     if (auto inferBoundsOp = llvm::dyn_cast<daphne::InferBounds>(op))
         // If the operation implements the inference interface, we apply that.
         return inferBoundsOp.inferBounds();
-    else {
+    else if (op->getNumResults() == 1) {
+        // If the operation does not implement the inference interface and has
+        // exactly one result, we utilize its bounds inference traits.
+        if (op->hasTrait<BoundsFromArg>())
+            return {getBoundsOrUnknownFromType(op->getOperand(0))};
+        if (op->hasTrait<BoundsZeroOne>())
+            return {{0.0, 1.0}};
+        if (op->hasTrait<BoundsMinusOneOne>())
+            return {{-1.0, 1.0}};
+        return {unknownBounds()};
+    } else {
         // If the operation does not implement the inference interface
         // we return unknown bounds for each result.
         std::vector<std::pair<std::optional<double>, std::optional<double>>> bounds;
